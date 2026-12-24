@@ -1,0 +1,11 @@
+.app{--side:clamp(220px,var(--preferred-side,clamp(236px,19.2vw,288px)),min(45vw,560px))}
+.app .sidebar{flex:none}
+.side-resize{position:relative;flex:0 0 10px;margin:0 -5px;z-index:10;cursor:col-resize;touch-action:none;user-select:none;outline:none}
+.side-resize::before{content:"";position:absolute;inset:0 4px 0 3px;background:transparent;transition:background .12s}
+.side-resize:is(:hover,:focus-visible)::before{background:color-mix(in srgb,var(--hint) 44%,transparent)}
+.side-hint{position:absolute;left:20px;transform:translateY(-50%);pointer-events:none;white-space:nowrap;border-radius:8px;padding:7px 11px;background:var(--surface);color:var(--hint);border:1px solid var(--line);box-shadow:0 3px 12px #0002;font-size:14px;line-height:1.55;visibility:hidden;opacity:0}
+.side-hint b{color:var(--fg);font-weight:550}
+.app:not(.resizing-side) .side-resize:is(:hover,:focus-visible) .side-hint{visibility:visible;opacity:1;transition:opacity .12s .35s}
+.app.resizing-side .sidebar{transition:none}
+.app.resizing-side,.app.resizing-side *{cursor:col-resize!important;user-select:none!important}
+.resizing-side .side-resize::before{background:var(--accent)}

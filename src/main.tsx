@@ -26,6 +26,7 @@ import './theme.css'
 import {EmojiMenu} from './editor/Emoji'
 import './editor/editor.css'
 import './preferences.css'
+import {SidebarResize} from './SidebarResize'
 import './base/views.css'
 
 const root=createRoot(document.getElementById('root')!)
@@ -173,6 +174,11 @@ function App({initial}:{initial:Note[]}){
       if(e.key==='Escape'){show(null);return}
       if(modal)return
       if(e.ctrlKey||e.metaKey){
+        if(!e.altKey&&!e.shiftKey&&(e.code==='Backslash'||e.key==='\\')&&!document.querySelector('[role="dialog"]')){
+          e.preventDefault()
+          if(!e.repeat)setHidden(old=>!old)
+          return
+        }
         if(e.key===','){e.preventDefault();show('设置')}
         if(e.key.toLowerCase()==='k'&&!window.getSelection()?.toString()){e.preventDefault();show('搜索笔记')}
         if(e.altKey&&e.code==='KeyN'){e.preventDefault();add()}
@@ -225,9 +231,10 @@ function App({initial}:{initial:Note[]}){
         <button onClick={()=>show('备份与导入')}><Database/>备份与导入</button>
       </footer>
     </aside></div>
+    {!hidden&&<SidebarResize collapse={()=>setHidden(true)}/>}
     <main>
       <header>
-        <button title="切换侧栏" onClick={()=>setHidden(!hidden)}>{hidden?<ArrowLeft/>:<PanelLeft/>}</button>
+        <button title="切换侧栏 (Ctrl+\)" aria-label="切换侧栏" aria-expanded={!hidden} onClick={()=>setHidden(!hidden)}>{hidden?<ArrowLeft/>:<PanelLeft/>}</button>
         <i/><div className="crumb">{current&&<><span>{current.folder}</span><ChevronRight/>{current.board||current.base?
           <input key={id} className="boardTitle" aria-label={current.base?'Base 标题':'画布标题'} placeholder={current.base?'未命名 Base':'未命名画布'} autoFocus={newId.current===id} value={current.title} onChange={e=>patch({title:e.target.value})} onKeyDown={e=>{if(e.key==='Enter'&&!e.nativeEvent.isComposing)e.currentTarget.blur()}}/>:<strong>{titleOf(current)}</strong>}</>}</div>
         {failed?<button className="error" onClick={()=>show('备份与导入')}>保存失败，请导出备份</button>:current&&<small>{saving?'保存中…':<><Check/>已保存到本机</>}</small>}
