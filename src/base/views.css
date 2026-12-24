@@ -75,3 +75,13 @@
 .base .view-tabs button:last-child:hover{background:var(--chip)}
 .base .view-panel .finish{position:sticky;bottom:0}
 @media(max-height:760px){.base .layout-choices button{height:53px;gap:3px}.base .view-options label{min-height:36px}.view-panel{padding:16px}}
+.base .related,.base .related span,.base .relation-row{display:flex;align-items:center;gap:4px}
+.base .related{flex-wrap:wrap;font-size:12px;min-width:94px;max-width:320px}
+.base .related span{background:var(--chip);color:var(--accent);border-radius:6px;max-width:100%}
+.base .related button{padding:4px;color:var(--hint);max-width:185px;overflow:hidden;text-overflow:ellipsis}
+.base .related span button:first-child{color:var(--accent);display:block;text-overflow:ellipsis}
+.base .relations :is(input[type=search],select){width:100%;margin:7px 0}
+.base .relations h3{margin:8px 0 16px;overflow-wrap:anywhere}
+.base .relations p{font-size:13px;color:var(--hint)}
+.base .relation-row{border-bottom:1px solid var(--line);padding:6px 0}
+.base .relation-row label{flex:1;cursor:pointer;overflow-wrap:anywhere}

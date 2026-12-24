@@ -1,13 +1,17 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ReactFlow, ReactFlowProvider, Background, Handle, NodeResizer, ConnectionMode, Position, MarkerType, addEdge, applyNodeChanges, applyEdgeChanges, useReactFlow, useViewport, type NodeProps } from '@xyflow/react'
-import { FileText, ImagePlus, Maximize, Minus, Plus, Scan, SquarePen, Trash2, Workflow, ExternalLink, CircleHelp, X } from 'lucide-react'
+import {Circuit} from './Circuit'
+import {passages} from './knowledge'
+import {titleOf} from './base/model'
+import {Network,GitFork,CircuitBoard,RotateCw,FileText, ImagePlus, Maximize, Minus, Plus, Scan, SquarePen, Trash2, Workflow, ExternalLink, CircleHelp, X } from 'lucide-react'
 import '@xyflow/react/dist/style.css'
-import { card, serialise, type Board, type Graph, type Card } from './graph'
+import { addBranch,layoutTopics,linkGraph,components,card, serialise, type Board, type Graph, type Card } from './graph'
 import { extractText, type Note } from './storage'
 import {MathText} from './math/Math'
 import './canvas.css'
 
 type Props={
+  jump?:import('./Navigation').Jump,
   theme:'light'|'dark',initial:Board, save:(b:Board)=>void, notes:Note[], open:(n:Note)=>void,
   actions:React.RefObject<{undo:()=>void,redo:()=>void}|null>
 }
@@ -23,23 +27,26 @@ function CardView({id,data,selected}:NodeProps<Card>){
   const {editing,edit,change,notes,open}=useContext(Context)
   const linked=notes.find(n=>n.id===data.noteId)
   const active=editing===id
-  return <div className={'card'+(selected?' chosen':'')} onDoubleClick={e=>{
+  const handles=data.part==='接地'?[Position.Top]:data.part&&data.part!=='接点'?
+    (data.vertical?positions.slice(2):positions.slice(0,2)):positions
+  return <div className={'card'+(selected?' chosen':'')+(data.topic?' topic'+(data.parent?'':' central'):'')+(data.part?' electric':'')+(data.vertex?' vertex':'')} onDoubleClick={e=>{
     e.stopPropagation()
     if(linked)open(linked)
     else if(!data.image)edit(id)
   }}>
-    <NodeResizer minWidth={148} minHeight={62} color="#87d4bd" isVisible={!!selected&&!active} handleStyle={{width:8,height:8,borderRadius:3}}/>
-    {positions.map(p=><Handle key={p} position={p} type="source" id={p} title="拖到另一张卡片的连接点"/>)}
+    <NodeResizer minWidth={148} minHeight={62} color="#87d4bd" isVisible={!!selected&&!active&&!data.part&&!data.topic} handleStyle={{width:8,height:8,borderRadius:3}}/>
+    {handles.map(p=><Handle key={p} position={p} type="source" id={p} title="拖到另一张卡片的连接点"/>)}
+    {data.part&&<Circuit part={data.part} vertical={data.vertical}/>}
     {data.image?<img src={data.image} alt={data.text} draggable={false}/>:linked?
       <div className="citation">
         <button className="nodrag" title="打开原笔记" onClick={()=>open(linked)}><ExternalLink size={15}/></button>
         <b><FileText size={15}/>{linked.title||'无标题笔记'}</b>
-        <div>{extractText(linked.body).slice(0,250)}</div>
+        {!data.vertex&&<div>{extractText(linked.body).slice(0,250)}</div>}
       </div>:active?
       <textarea className="nodrag nowheel" aria-label="卡片文字" placeholder="写点什么…" autoFocus value={data.text}
         onBlur={()=>edit(null)} onChange={e=>change(id,e.target.value)}
         onKeyDown={e=>{e.stopPropagation();if(!e.nativeEvent.isComposing&&(e.key==='Escape'||(e.ctrlKey&&e.key==='Enter')))e.currentTarget.blur()}}/>:
-      <div className="cardText nowheel"><MathText text={data.text||'双击编辑文字'}/></div>}
+      <div className="cardText nowheel"><MathText text={data.text||(data.part?'':'双击编辑文字')}/></div>}
   </div>
 }
 const nodeTypes={card:CardView}
@@ -49,13 +56,13 @@ function ZoomLevel(){
 }
 const duration=()=>matchMedia('(prefers-reduced-motion: reduce)').matches||document.querySelector('.app.reduce')?0:240
 
-function Workspace({theme,initial,save,notes,open,actions}:Props){
+function Workspace({jump,theme,initial,save,notes,open,actions}:Props){
   const flow=useReactFlow<Card>()
   const [graph,setGraph]=useState<Graph>(()=>serialise(initial))
   const live=useRef(graph)
   const view=useRef(initial.viewport)
   const [editing,setEditing]=useState<string|null>(null)
-  const [panel,setPanel]=useState<'notes'|'help'|null>(null)
+  const [panel,setPanel]=useState<'notes'|'help'|'mind'|'circuit'|'graph'|null>(null)
   const [error,setError]=useState('')
   const past=useRef<Graph[]>([])
   const future=useRef<Graph[]>([])
@@ -67,6 +74,16 @@ function Workspace({theme,initial,save,notes,open,actions}:Props){
   const saveRef=useRef(save)
   saveRef.current=save
 
+  useEffect(()=>{
+    if(!jump?.node)return
+    const n=live.current.nodes.find(n=>n.id===jump.node)
+    if(!n)return
+    const frame=requestAnimationFrame(()=>{
+      update({...live.current,nodes:live.current.nodes.map(item=>({...item,selected:item.id===n.id}))})
+      void flow.setCenter(n.position.x+n.width!/2,n.position.y+n.height!/2,{zoom:1,duration:duration()})
+    })
+    return ()=>cancelAnimationFrame(frame)
+  },[jump,flow])
   function update(g:Graph){
     live.current=g
     setGraph(g)
@@ -83,7 +100,7 @@ function Workspace({theme,initial,save,notes,open,actions}:Props){
   function edit(id:string|null){
     writing.current=''
     setEditing(id)
-    setPanel(null)
+    setPanel(p=>p==='mind'||p==='circuit'?p:null)
   }
   function history(back:boolean){
     const from=back?past.current:future.current
@@ -101,7 +118,8 @@ function Workspace({theme,initial,save,notes,open,actions}:Props){
     const edges=live.current.edges.filter(e=>!e.selected&&ids.has(e.source)&&ids.has(e.target))
     if(nodes.length===live.current.nodes.length&&edges.length===live.current.edges.length)return
     edit(null)
-    commit({nodes,edges})
+    commit({nodes:nodes.map(n=>n.data.parent&&!edges.some(e=>e.source===n.data.parent&&e.target===n.id)?
+      {...n,data:{...n.data,parent:undefined}}:n),edges})
   }
   useLayoutEffect(()=>{
     active.current=true
@@ -123,14 +141,16 @@ function Workspace({theme,initial,save,notes,open,actions}:Props){
     const r=wrap.current!.getBoundingClientRect()
     const p=flow.screenToFlowPosition(point||{x:r.left+r.width/2,y:r.top+r.height/2})
     n.position={x:p.x-n.width!/2,y:p.y-n.height!/2}
-    if(!point)while(live.current.nodes.some(other=>Math.hypot(n.position.x-other.position.x,n.position.y-other.position.y)<24)){
-      n.position.x+=32
-      n.position.y+=32
+    if(!point)while(live.current.nodes.some(other=>n.position.x<other.position.x+other.width!+16&&n.position.x+n.width!+16>other.position.x&&n.position.y<other.position.y+other.height!+30&&n.position.y+n.height!+30>other.position.y)){
+      n.position.y+=n.height!+36
     }
     n.selected=true
     const g=serialise(live.current)
     commit({...g,nodes:[...g.nodes,n]})
-    edit(n.data.noteId||n.data.image?null:n.id)
+    if(!point&&n.position.y+n.height!>flow.screenToFlowPosition({x:r.right,y:r.bottom-88}).y)
+      void flow.setCenter(n.position.x+n.width!/2,n.position.y+n.height!/2,{zoom:flow.getZoom(),duration:duration()})
+    if(n.data.part)setEditing(null)
+    else edit(n.data.noteId||n.data.image?null:n.id)
     setError('')
   }
   function imageFile(f:File){
@@ -158,6 +178,28 @@ function Workspace({theme,initial,save,notes,open,actions}:Props){
     if(live.current.nodes.length)void flow.fitView({padding:.22,maxZoom:1.25,duration:duration()})
     else void flow.setViewport({x:0,y:0,zoom:1},{duration:duration()})
   }
+  const picked=graph.nodes.find(n=>n.selected)
+  const topic=picked?.data.topic?picked:undefined
+  const parent=topic&&graph.nodes.find(n=>n.id===topic.data.parent)
+  const wire=graph.edges.find(e=>e.selected)
+  function branch(from?:Card){
+    const g=addBranch(serialise(live.current),from)
+    const n=g.nodes.at(-1)!
+    if(!from){add(n);return}
+    n.selected=true
+    commit(g)
+    edit(n.id)
+    void flow.setCenter(n.position.x+90,n.position.y+30,{zoom:flow.getZoom(),duration:duration()})
+  }
+  function fitNext(){
+    requestAnimationFrame(()=>requestAnimationFrame(fit))
+  }
+  function generate(){
+    const items=notes.map(n=>({id:n.id,title:titleOf(n),links:passages(n).flatMap(p=>p.links)}))
+    commit(linkGraph(serialise(live.current),items))
+    setPanel(null)
+    fitNext()
+  }
   const selected=graph.nodes.some(n=>n.selected)||graph.edges.some(e=>e.selected)
   return <div className="workspace" ref={wrap}>
     <Context.Provider value={{editing,edit,notes,open,change:(id,text)=>{
@@ -165,7 +207,7 @@ function Workspace({theme,initial,save,notes,open,actions}:Props){
       commit({...g,nodes:g.nodes.map(n=>n.id===id?{...n,data:{...n.data,text}}:n)},writing.current===id?null:g)
       writing.current=id
     }}}>
-      <ReactFlow<Card> nodes={graph.nodes} edges={graph.edges} nodeTypes={nodeTypes}
+      <ReactFlow<Card> nodes={graph.nodes} edges={graph.edges.map(e=>e.type==='step'?{...e,markerEnd:undefined,style:{stroke:'var(--accent)',strokeWidth:2}}:e)} nodeTypes={nodeTypes}
         defaultViewport={initial.viewport} minZoom={.08} maxZoom={4} colorMode={theme}
         connectionMode={ConnectionMode.Loose} defaultEdgeOptions={edgesStyle}
         deleteKeyCode={null} zoomOnDoubleClick={false}
@@ -187,7 +229,8 @@ function Workspace({theme,initial,save,notes,open,actions}:Props){
         onConnect={c=>{
           if(c.source===c.target)return
           const g=live.current
-          const edges=addEdge(c,g.edges)
+          const circuit=g.nodes.some(n=>(n.id===c.source||n.id===c.target)&&n.data.part)
+          const edges=addEdge({...c,type:circuit?'step':'default'},g.edges)
           if(edges.length>g.edges.length)commit({...g,edges})
         }}>
         <Background gap={24} size={1.2} color={theme==='dark'?'#444c4a':'#b8c9c0'}/>
@@ -198,6 +241,44 @@ function Workspace({theme,initial,save,notes,open,actions}:Props){
       <h2>双击空白处，写下第一张卡片</h2>
       <p>拖动背景平移，滚轮缩放。拖动卡片边缘的圆点建立连线。</p>
     </div>}
+    <div className="diagram-tools dock">
+      <button aria-pressed={panel==='graph'} onClick={()=>setPanel(panel==='graph'?null:'graph')}><Network/>关系图谱</button>
+      <button aria-pressed={panel==='mind'} onClick={()=>setPanel(panel==='mind'?null:'mind')}><GitFork/>脑图</button>
+      <button aria-pressed={panel==='circuit'} onClick={()=>setPanel(panel==='circuit'?null:'circuit')}><CircuitBoard/>电路图</button>
+    </div>
+    {panel==='graph'&&<div className="diagram-box">
+      <b>笔记关系图谱</b><p>从 {notes.length} 篇笔记生成节点。箭头指向被引用的笔记。更新时会保留已有节点位置。</p>
+      <button disabled={!notes.length} onClick={generate}>{graph.nodes.some(n=>n.data.vertex)?'更新图谱':'生成图谱'}</button>
+    </div>}
+    {panel==='mind'&&<div className="diagram-box">
+      <button onClick={()=>branch()}>＋ 中心主题</button>
+      <button disabled={!topic} onClick={()=>branch(topic)}>＋ 子主题</button>
+      <button disabled={!parent} onClick={()=>branch(parent)}>＋ 同级主题</button>
+      <button disabled={!graph.nodes.some(n=>n.data.topic)} onClick={()=>{commit(layoutTopics(live.current));fitNext()}}>自动排版</button>
+      <p>选中主题后可添加分支。双击编辑文字。</p>
+    </div>}
+    {panel==='circuit'&&<div className="diagram-box">
+      <b>电路元件</b><div className="parts">{components.map(name=><button key={name} onClick={()=>{
+        const dot=name==='接点'
+        const n=card(dot?'':name,0,0,dot?26:120,dot?26:64)
+        n.data.part=name
+        add(n)
+      }}><Circuit part={name}/>{name}</button>)}</div>
+      <p>拖动端点接线，双击标注参数。接点可连接多条导线。</p>
+    </div>}
+    {picked?.data.part&&!['接地','接点'].includes(picked.data.part)&&<button className="rotate-part" onClick={()=>{
+      const g=live.current
+      const vertical=!picked.data.vertical
+      const rotate=(handle?:string|null)=>vertical?(handle==='left'?'top':'bottom'):(handle==='top'?'left':'right')
+      commit({nodes:g.nodes.map(n=>n!==picked?n:{...n,width:n.height,height:n.width,
+        position:{x:n.position.x+(n.width!-n.height!)/2,y:n.position.y+(n.height!-n.width!)/2},data:{...n.data,vertical}}),
+        edges:g.edges.map(e=>({...e,sourceHandle:e.source===picked.id?rotate(e.sourceHandle):e.sourceHandle,
+          targetHandle:e.target===picked.id?rotate(e.targetHandle):e.targetHandle}))})
+    }}><RotateCw size={16}/>旋转元件</button>}
+    {wire&&<input className="edge-label" placeholder="输入连线说明" aria-label="连线说明" value={String(wire.label||'')} onChange={e=>{
+      const g=live.current
+      commit({...g,edges:g.edges.map(edge=>edge.id===wire.id?{...edge,label:e.target.value}:edge)})
+    }}/>}
     <div className="zoomTools dock">
       <button title="放大" onClick={()=>flow.zoomIn({duration:duration()})}><Plus/></button>
       <button title="恢复至 100%" onClick={()=>flow.zoomTo(1,{duration:duration()})}><ZoomLevel/></button>
@@ -214,7 +295,7 @@ function Workspace({theme,initial,save,notes,open,actions}:Props){
       {selected&&<button title="删除选中项" onClick={remove}><Trash2/></button>}
     </div>
     <div className="counts">{graph.nodes.length} 张卡片　·　{graph.edges.length} 条连线</div>
-    {panel&&<div className="panel">
+    {(panel==='help'||panel==='notes')&&<div className="panel">
       <button title="收起" onClick={()=>setPanel(null)}><X/></button>
       {panel==='notes'?<><b>添加笔记引用</b>
         {notes.map(n=><button key={n.id} onClick={()=>{

@@ -1,0 +1,36 @@
+.document-frame{position:relative;display:flex;flex:1;min-height:0}
+.document-frame>.scroll{min-width:0}
+.page-tabs,.page-tabs>div,.scopes,.outline h4{display:flex;align-items:center}
+.page-tabs{background:var(--surface);border-bottom:1px solid var(--line);overflow-x:auto;flex:none;padding:4px 10px 0;gap:3px;scrollbar-width:thin}
+.page-tabs>div{border:1px solid transparent;border-radius:8px 8px 0 0;flex:none;max-width:202px;padding-right:4px}
+.page-tabs>div.active{background:var(--bg);color:var(--accent);border-color:var(--line);border-bottom-color:transparent}
+:is(.page-tabs,.outline,.wiki-menu) button,.sync-notice{display:flex;align-items:center;background:transparent;gap:7px;border:0;color:inherit;cursor:pointer;font:inherit;padding:5px;border-radius:5px;min-width:0}
+.page-tabs button[role=tab]{padding:7px 8px;font-size:13px}
+.page-tabs svg,.outline svg,.wiki-menu svg{width:15px;height:15px;flex:none}
+.page-tabs>div:not(.active){color:var(--hint)}
+:is(.page-tabs,.wiki-menu) span,.outline button,.outline small,.finder small,.wiki-menu button{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+:is(.page-tabs,.outline,.wiki-menu) button:hover,.wiki-menu [aria-pressed=true],.app header [aria-pressed=true],.app .finder button[aria-pressed=true],.sync-notice{background:var(--chip);color:var(--accent)}
+.sync-notice{justify-content:center}
+.outline{width:232px;flex:none;border-left:1px solid var(--line);background:var(--bg);padding:16px 13px;overflow:auto;font-size:13px}
+.outline h4{gap:7px;margin:6px 6px 10px;color:var(--accent)}
+.outline :is(button,p)+h4{border-top:1px solid var(--line);padding-top:18px;margin-top:18px}
+.outline button{display:block;width:100%;text-align:left;padding:7px 8px}
+.outline .dismiss{float:right;width:auto}
+.outline p,.outline small,.finder small{display:block;color:var(--hint);font-size:12px;margin:3px 0 0}
+.outline p{margin:8px}
+@media(max-width:1140px){.outline{position:absolute;z-index:12;right:0;top:0;bottom:0;box-shadow:-6px 0 20px #0001}}
+.wiki-menu{position:fixed;z-index:2200;padding:6px;background:var(--bg);border-radius:10px;width:310px;box-shadow:0 6px 30px #121f2326;border:1px solid var(--line);max-height:290px;overflow:auto}
+.wiki-menu button{width:100%;padding:7px 10px;font-size:14px}
+.wiki-menu small{flex:none;max-width:40%;overflow:hidden}
+.bn-editor a[href^="#note-"],.wiki{cursor:pointer!important;color:var(--accent)!important;background:var(--chip);text-decoration:none!important;border-radius:4px}
+.wiki.renamed{font-size:0;display:inline-block}
+.wiki.renamed:after{content:attr(data-label);font-size:16px}
+.wiki.missing{opacity:.65;text-decoration:line-through}
+.app .finder{width:min(650px,86vw);display:flex;flex-direction:column}
+.finder .hit-list{overflow:auto;min-height:0}
+.finder .hit-list button{height:auto;min-height:54px;padding:8px 12px}
+.finder .hit-list button>small,.finder .scopes small{margin-left:auto;max-width:30%;flex:none}
+.finder mark{background:light-dark(#ffe396,#865821);color:var(--fg);border-radius:3px}
+.finder .scopes{gap:4px;padding-bottom:10px;border-bottom:1px solid var(--line);margin-bottom:6px}
+.app .scopes button{width:auto;height:30px;font-size:13px}
+.app header{min-height:50px}

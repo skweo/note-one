@@ -1,5 +1,8 @@
-import { useCallback, useEffect, useRef, useState, lazy, Suspense } from 'react'
-import { Workflow,Table2,Sun,Moon,FolderSymlink,Settings,Pin } from 'lucide-react'
+import { useCallback, useLayoutEffect, useEffect, useRef, useState, lazy, Suspense } from 'react'
+import {Tabs,Outline,SearchDialog,pageOf,useJump,type Jump,type Go} from './Navigation'
+import {Wiki} from './editor/Wiki'
+import type {Page} from './knowledge'
+import { ListTree,Workflow,Table2,Sun,Moon,FolderSymlink,Settings,Pin } from 'lucide-react'
 import {PreferencesDialog,usePreferences} from './Preferences'
 import {ImportCSV} from './ImportCSV'
 import {Base} from './base/Base'
@@ -19,7 +22,7 @@ import { zh } from '@blocknote/core/locales'
 import type { BlockNoteEditor } from '@blocknote/core'
 import '@blocknote/mantine/style.css'
 import { ArrowLeft, ArchiveRestore, BookOpen, Check, ChevronDown, ChevronRight, Clock3, Database, Download, Ellipsis, FileText, FolderClosed, FolderInput, FolderOpen, Image as Picture, PanelLeft, Plus, Redo2, Search, Star, Trash2, Undo2, Upload, X } from 'lucide-react'
-import { createNote, download, extractText, loadNotes, parseBackup, save, saveBatch, type Note } from './storage'
+import { createNote, download, loadNotes, parseBackup, readNote, save, saveBatch, type Note } from './storage'
 import { Landscape } from './Landscape'
 import './style.css'
 import './motion.css'
@@ -44,7 +47,7 @@ async function uploadFile(file:File):Promise<string>{
   })
 }
 
-function Sheet({note,patch,api,focusTitle,theme}:{theme:Theme,note:Note,patch:(p:Partial<Note>)=>void,api:React.RefObject<BlockNoteEditor|null>,focusTitle:boolean}){
+function Sheet({note,patch,api,focusTitle,theme,pages,go,jump,create}:{pages:Page[],go:Go,jump?:Jump,create:(title:string)=>Page,theme:Theme,note:Note,patch:(p:Partial<Note>)=>void,api:React.RefObject<BlockNoteEditor|null>,focusTitle:boolean}){
   const editor=useCreateBlockNote({initialContent:note.body,schema,extensions:[highlight],uploadFile,
     dictionary:{...zh,slash_menu:{...zh.slash_menu,divider:{...zh.slash_menu.divider,
       title:'分割线',subtext:'插入水平分割线',aliases:[...zh.slash_menu.divider.aliases,'分隔线','分割线','水平线','---']}}}})
@@ -52,6 +55,7 @@ function Sheet({note,patch,api,focusTitle,theme}:{theme:Theme,note:Note,patch:(p
   const openFormula=useCallback(()=>setFormulaOpen(true),[])
   useMath(editor)
   const expand=useFolding(editor,note.folded||[],folded=>patch({folded,body:editor.document}))
+  useJump(editor,jump,expand)
   useEffect(()=>{
     api.current=editor
     return ()=>{api.current=null}
@@ -75,6 +79,7 @@ function Sheet({note,patch,api,focusTitle,theme}:{theme:Theme,note:Note,patch:(p
       <EmojiMenu/>
       <FormattingToolbarController formattingToolbar={SelectionToolbar}/>
     </BlockNoteView>
+    <Wiki editor={editor} pages={pages} open={p=>go(p.note)} create={create}/>
     <BlockSelection editor={editor}/>
   </article>
 }
@@ -84,9 +89,40 @@ function App({initial}:{initial:Note[]}){
   const {theme}=settings
   const [notes,setNotes]=useState(initial)
   const live=useRef(initial)
-  const [id,setId]=useState(()=>initial.find(n=>!n.trash&&n.id===localStorage.getItem('current'))?.id||initial.find(n=>!n.trash)?.id)
+  const [id,setId]=useState(()=>initial.find(n=>!n.trash&&n.id===(sessionStorage.getItem('activePage')||localStorage.getItem('current')))?.id||initial.find(n=>!n.trash)?.id)
   const current=notes.find(n=>n.id===id&&!n.trash)
   const active=notes.filter(n=>!n.trash)
+  const pages=active.map(pageOf)
+  const [outline,setOutline]=useState(()=>localStorage.getItem('outline')==='open')
+  const [jump,setJump]=useState<Jump>()
+  const scroller=useRef<HTMLDivElement>(null)
+  const scrollPositions=useRef(new Map<string,number>())
+  useLayoutEffect(()=>{
+    const el=scroller.current
+    if(!id||!el)return
+    el.scrollTop=scrollPositions.current.get(id)??0
+    return ()=>{scrollPositions.current.set(id,el.scrollTop)}
+  },[id])
+  const [tabIds,setTabs]=useState<string[]>(()=>{
+    let ids:string[]=[]
+    try{ids=JSON.parse(sessionStorage.getItem('openPages')||'[]')}catch{}
+    return [...new Set([...(Array.isArray(ids)?ids:[]),id].filter((key):key is string=>active.some(n=>n.id===key)))]
+  })
+  const tabs=tabIds.flatMap(key=>active.find(n=>n.id===key)??[])
+  useEffect(()=>{
+    sessionStorage.setItem('openPages',JSON.stringify(tabIds))
+    if(id)sessionStorage.setItem('activePage',id)
+    else sessionStorage.removeItem('activePage')
+  },[tabIds,id])
+  function closeTab(n:Note){
+    const index=tabs.findIndex(tab=>tab.id===n.id)
+    setTabs(old=>old.filter(key=>key!==n.id))
+    if(n.id===id)select(tabs[index+1]||tabs[index-1])
+  }
+  const go:Go=(n,at)=>{
+    select(n)
+    if(at)setJump({id:n.id,block:at.block,node:at.node})
+  }
   const folders=Array.from(new Set(active.map(n=>n.folder)))
   const [expanded,setExpanded]=useState([current?.folder])
   const [hidden,setHidden]=useState(false)
@@ -97,7 +133,37 @@ function App({initial}:{initial:Note[]}){
   const [saving,setSaving]=useState(false)
   const [failed,setFailed]=useState(false)
   const errors=useRef(new Set<string>())
+  const channel=useRef<BroadcastChannel|null>(null)
+  const [stale,setStale]=useState(false)
+  const [revision,refresh]=useState(0)
+  const unsaved=useRef(new Map<string,Note|undefined>())
   const pending=useRef(0)
+  const currentId=useRef(id)
+  currentId.current=id
+  function replace(note:Note){
+    const all=live.current
+    live.current=all.some(x=>x.id===note.id)?all.map(x=>x.id===note.id?note:x):[...all,note]
+    setNotes(live.current)
+  }
+  async function sync(key:string,force=false){
+    const snapshot=live.current.find(n=>n.id===key)
+    const disk=await readNote(key)
+    if(!disk||unsaved.current.has(key)||snapshot!==live.current.find(n=>n.id===key))return
+    if(currentId.current===key){
+      if(!force){setStale(true);return}
+      setStale(false)
+      refresh(v=>v+1)
+      if(disk.trash)select(live.current.find(n=>!n.trash&&n.id!==key))
+    }
+    replace(disk)
+  }
+  useEffect(()=>{
+    if(typeof BroadcastChannel==='undefined')return
+    const bus=new BroadcastChannel('note-one-v1')
+    channel.current=bus
+    bus.onmessage=e=>{if(typeof e.data==='string')void sync(e.data)}
+    return ()=>bus.close()
+  },[])
   const api=useRef<BlockNoteEditor|null>(null)
   const boardActions=useRef<{undo:()=>void,redo:()=>void}|null>(null)
   const file=useRef<HTMLInputElement>(null)
@@ -115,7 +181,10 @@ function App({initial}:{initial:Note[]}){
     setMenu(false)
   }
   function select(n?:Note){
+    if(stale&&id&&n?.id!==id){setStale(false);void sync(id)}
+    setJump(undefined)
     setId(n?.id)
+    if(n)setTabs(old=>old.includes(n.id)?old:[...old,n.id])
     newId.current=''
     if(n){
       localStorage.setItem('current',n.id)
@@ -124,12 +193,32 @@ function App({initial}:{initial:Note[]}){
     show(null)
   }
   function storeNote(n:Note){
-    const all=live.current
-    live.current=all.some(x=>x.id===n.id)?all.map(x=>x.id===n.id?n:x):[...all,n]
-    setNotes(live.current)
+    const previous=live.current.find(x=>x.id===n.id)
+    if(!unsaved.current.has(n.id))unsaved.current.set(n.id,previous)
+    replace(n)
     pending.current++
     setSaving(true)
-    save(n).then(()=>errors.current.delete(n.id),()=>errors.current.add(n.id)).finally(()=>{
+    const before=errors.current.has(n.id)?unsaved.current.get(n.id):previous
+    save(n,before).then(({note,copy})=>{
+      channel.current?.postMessage(n.id)
+      if(copy){
+        replace(copy)
+        channel.current?.postMessage(copy.id)
+        notify('检测到跨窗口修改，已保留「'+copy.title+'」')
+      }
+      if(live.current.find(x=>x.id===n.id)===n){
+        unsaved.current.delete(n.id)
+        errors.current.delete(n.id)
+        if(JSON.stringify(note)!==JSON.stringify(n)){
+          replace(note)
+          if(currentId.current===n.id){
+            refresh(v=>v+1)
+            if(note.trash)select(copy)
+          }
+        }
+        if(currentId.current===n.id)setStale(false)
+      }
+    },()=>errors.current.add(n.id)).finally(()=>{
       setFailed(errors.current.size>0)
       if(--pending.current===0)setSaving(false)
     })
@@ -155,7 +244,8 @@ function App({initial}:{initial:Note[]}){
     const note=live.current.find(n=>n.id===noteId&&!n.trash)
     if(!note)return
     storeNote({...note,trash:true,updated:Date.now()})
-    if(noteId===id)select(active.find(n=>n.id!==noteId))
+    closeTab(note)
+    if(noteId===id&&tabs.length<=1)select(active.find(n=>n.id!==noteId))
     notify('已移入回收站，可随时恢复')
   }
   function move(folder:string){
@@ -167,6 +257,7 @@ function App({initial}:{initial:Note[]}){
     try{
       const imported=parseBackup(await f.text())
       await saveBatch(imported)
+      for(const item of imported)channel.current?.postMessage(item.id)
       live.current=[...imported,...live.current]
       setNotes(live.current)
       select(imported.find(n=>!n.trash)||current)
@@ -210,8 +301,7 @@ function App({initial}:{initial:Note[]}){
   })
 
   const results=modal==='回收站'?notes.filter(n=>n.trash):modal==='我的收藏'?active.filter(n=>n.favorite):
-    modal==='搜索笔记'?active.filter(n=>!query||[n.title,n.folder,n.tags,extractText(n.body),n.board?.nodes.map(c=>c.data.text).join(' ')].join(' ').toLowerCase().includes(query.trim().toLowerCase())):[]
-  const searchDialog=modal==='搜索笔记'
+    []
   const folderDialog=modal==='移动到笔记本'||modal==='新建笔记本'
   return <div className={'app '+theme+' '+settings.classes+(current?.board?' drawing':'')+(hidden?' compact':'')}>
     <div className="sidebar" inert={hidden}><aside>
@@ -270,6 +360,7 @@ function App({initial}:{initial:Note[]}){
         {current&&<>
           {!current.base&&<><button title={current.board?'撤销画布操作':'撤销正文编辑 (Ctrl Z)'} onClick={()=>(current.board?boardActions:api).current?.undo()}><Undo2/></button>
           <button title={current.board?'重做画布操作':'重做正文编辑 (Ctrl Y)'} onClick={()=>(current.board?boardActions:api).current?.redo()}><Redo2/></button></>}
+          <button title="目录与反向链接" aria-pressed={outline} onClick={()=>{localStorage.setItem('outline',outline?'closed':'open');setOutline(!outline)}}><ListTree/></button>
           <i/><button title={current.favorite?'取消收藏':'收藏'} onClick={()=>patch({favorite:!current.favorite})}>
             <Star className={current.favorite?'star':''}/></button>
           <div className="popup" ref={popup}>
@@ -290,11 +381,20 @@ function App({initial}:{initial:Note[]}){
           </div>
         </>}
       </header>
-      <div className="scroll" key={id}>
-        {current?.base?<Base config={current.base} notes={active} save={base=>patch({base})} update={storeNote} open={select} create={add}/>:current?.board?<Suspense fallback={<div className="empty">正在打开画布…</div>}>
-          <Canvas theme={theme} initial={current.board} save={board=>patch({board})} actions={boardActions} notes={active.filter(n=>!n.board&&!n.base)} open={select}/>
-        </Suspense>:current?<Sheet theme={theme} note={current} patch={patch} api={api} focusTitle={newId.current===id}/>:
-          <div className="empty"><BookOpen/><p>还没有笔记</p><button className="new" onClick={()=>add()}>写第一篇笔记</button></div>}
+      <Tabs tabs={tabs} id={id} close={closeTab} go={go} add={()=>add()}/>
+      {stale&&id&&<button className="sync-notice" disabled={saving||failed} onClick={()=>void sync(id,true)}>此页在其他窗口有更新，点击载入最新内容</button>}
+      <div className="document-frame">
+      <div className="scroll" ref={scroller} key={id+'-'+revision}>
+        {current?.base?<Base owner={current} config={current.base} notes={active} save={base=>patch({base})} update={storeNote} open={select} create={add}/>:current?.board?<Suspense fallback={<div className="empty">正在打开画布…</div>}>
+          <Canvas jump={jump} theme={theme} initial={current.board} save={board=>patch({board})} actions={boardActions} notes={active.filter(n=>!n.board&&!n.base)} open={select}/>
+        </Suspense>:current?<Sheet pages={pages} go={go} jump={jump} create={title=>{
+          const linked=createNote(current.folder,title)
+          storeNote(linked)
+          return pageOf(linked)
+        }} theme={theme} note={current} patch={patch} api={api} focusTitle={newId.current===id}/>:
+          <div className="empty"><BookOpen/><p>没有打开的页面</p><button className="new" onClick={()=>add()}>新建笔记</button></div>}
+      </div>
+      {outline&&current&&<Outline pages={pages} note={current} go={go} close={()=>{localStorage.setItem('outline','closed');setOutline(false)}}/>}
       </div>
     </main>
     {modal==='设置'||modal==='本地文件夹'||modal==='备份与导入'?
@@ -306,24 +406,24 @@ function App({initial}:{initial:Note[]}){
           <input type="file" accept=".json" hidden ref={file} onChange={e=>{const f=e.target.files?.[0];if(f)void restore(f);e.target.value=''}}/>
           <ImportCSV folder={current?.folder||'我的笔记'} save={async note=>{
             await save(note)
+            channel.current?.postMessage(note.id)
             live.current=[note,...live.current]
             setNotes(live.current)
             select(note)
             notify('已导入 CSV 表格')
           }}/>
-        </>}/>:modal&&<div className="overlay" onMouseDown={e=>{if(e.target===e.currentTarget)show(null)}}>
+        </>}/>:modal==='搜索笔记'?<SearchDialog pages={pages} go={go} close={()=>show(null)}/>:modal&&<div className="overlay" onMouseDown={e=>{if(e.target===e.currentTarget)show(null)}}>
       <section role="dialog" aria-modal="true" aria-label={modal}>
         <div className="modalHead">{modal}<button title="关闭" onClick={()=>show(null)}><X/></button></div>
-          {(searchDialog||folderDialog)&&<form onSubmit={e=>{
+          {folderDialog&&<form onSubmit={e=>{
             e.preventDefault()
-            if(searchDialog&&results[0])select(results[0])
             if(folderDialog&&query.trim()){
               if(modal==='移动到笔记本') move(query.trim())
               else if(folders.includes(query.trim()))notify('该笔记本已存在')
               else add(query.trim())
             }
           }}>
-            <input autoFocus placeholder={searchDialog?'搜索标题、正文或笔记本':'输入笔记本名称'} value={query} onChange={e=>setQuery(e.target.value)}/>
+            <input autoFocus placeholder="输入笔记本名称" value={query} onChange={e=>setQuery(e.target.value)}/>
             {folderDialog&&<button className="new" disabled={!query.trim()}>{modal==='移动到笔记本'?'移动':'创建'}</button>}
           </form>}
           {modal==='移动到笔记本'&&folders.map(f=><button key={f} onClick={()=>move(f)}><FolderClosed/>{f}</button>)}
@@ -331,7 +431,7 @@ function App({initial}:{initial:Note[]}){
             if(n.trash)storeNote({...n,trash:false})
             select(n)
           }}>{n.base?<Table2/>:n.board?<Workflow/>:<FileText/>}<span>{titleOf(n)}</span><small>{n.folder}</small>{n.trash&&<><ArchiveRestore/>恢复</>}</button>)}
-          {!results.length&&!folderDialog&&<p>{searchDialog?'没有匹配的笔记':modal==='回收站'?'回收站是空的':'点击笔记右上角的星标即可收藏'}</p>}
+          {!results.length&&!folderDialog&&<p>{modal==='回收站'?'回收站是空的':'点击笔记右上角的星标即可收藏'}</p>}
       </section>
     </div>}
     {msg&&<div className="toast" role="status">{msg}</div>}

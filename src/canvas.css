@@ -33,3 +33,26 @@
 .panel p{font-size:13px;line-height:1.8;color:#bbc8c1}
 .panel button:not([title]){width:100%;justify-content:flex-start;text-align:left}
 @media(max-width:990px){.counts{display:none}}
+.diagram-tools{left:18px;top:18px;font-size:13px}
+.diagram-tools button[aria-pressed=true],.workspace button.rotate-part,.diagram-box button:hover{background:var(--chip);color:var(--accent)}
+.diagram-box,.workspace button.rotate-part,.edge-label{position:absolute;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:11px;box-shadow:0 6px 26px #14281e14;left:18px;top:76px;padding:12px;width:220px;max-height:calc(100% - 170px);overflow:auto;font-size:13px}
+.diagram-box p{color:var(--hint);line-height:1.75;margin:10px 6px 3px}
+.diagram-box b{display:block;margin:4px 6px 10px}
+.diagram-box button{width:100%;justify-content:flex-start;background:var(--surface);margin-top:4px}
+.diagram-box button:disabled{cursor:default}
+.parts{display:grid;grid-template-columns:1fr 1fr;gap:3px}
+.parts button{flex-direction:column;gap:0;align-items:center;font-size:12px;padding:5px}
+.parts svg{width:46px;height:26px;color:var(--accent)}
+.workspace button.rotate-part,.edge-label{width:auto;top:auto;bottom:94px;left:50%;translate:-50% 0}
+.workspace .card.topic,.workspace .card.vertex{border-radius:36px;border-color:var(--accent);text-align:center}
+.workspace .card.topic.central{background:var(--chip);border-width:2px}
+.workspace .card.vertex .citation{padding:10px 16px}
+.vertex .citation b{margin:0;display:block;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+.workspace .card.electric{background:transparent;border:0;box-shadow:none;border-radius:4px;color:var(--fg)}
+.workspace .card.electric.chosen{box-shadow:0 0 0 1px var(--accent)}
+.workspace .card.electric .symbol{width:100%;height:100%;pointer-events:none}
+.workspace .card.electric .cardText,.workspace .card.electric textarea{position:absolute;bottom:100%;padding:0 4px;left:50%;translate:-50% 0;width:146px;font-size:13px;text-align:center;max-height:50px}
+.workspace .card.electric textarea{background:var(--bg);border:1px solid var(--accent);border-radius:6px;padding:5px}
+.workspace .card.electric .react-flow__handle{opacity:1;height:9px;width:9px}
+.workspace .react-flow__edge-textbg{fill:var(--bg)}
+.workspace .react-flow__edge-text{fill:var(--fg)}

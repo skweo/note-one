@@ -23,6 +23,7 @@ export type View=Options & {
   editable:boolean
   opening:'整页'|'侧边预览'|'居中预览'
   source:'全部内容'|'仅页面'|'仅附件'
+  relationsVisible?:boolean
   lanes:string[]
 }
 
@@ -107,4 +108,24 @@ export function project(rows:Entry[],config:Options & Partial<Pick<View,'source'
     groups.get(key)!.push(row)
   }
   return {count:result.length,groups}
+}
+
+export function relationIndex(notes:Note[],owner:string){
+  const byId=new Map(notes.map(n=>[n.id,n]))
+  type Link={note:Note,via:Note,reverse:boolean,removeFrom:Note,relation:NonNullable<Note['relations']>[number]}
+  const index=new Map<string,Link[]>()
+  function append(id:string,link:Link){
+    const row=index.get(id)??[]
+    row.push(link)
+    index.set(id,row)
+  }
+  for(const from of notes){
+    for(const relation of from.relations||[]){
+      const source=byId.get(relation.source),target=byId.get(relation.target),base=byId.get(relation.base)
+      if(!source||!target||!base?.base||!from.base)continue
+      if(from.id===owner)append(source.id,{note:target,via:base,reverse:false,removeFrom:from,relation})
+      if(base.id===owner)append(target.id,{note:source,via:from,reverse:true,removeFrom:from,relation})
+    }
+  }
+  return index
 }

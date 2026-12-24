@@ -1,9 +1,12 @@
-import { createStore, set, setMany, values } from 'idb-keyval'
+import {remapLinks} from './knowledge'
+import { createStore, get, promisifyRequest, setMany, values } from 'idb-keyval'
+import {mergeNote} from './merge'
 import type { PartialBlock } from '@blocknote/core'
 import { readBoard, type Board } from './graph'
 
 import { validBase, type BaseConfig } from './base/model'
 export type Note = {
+  relations?:{source:string,base:string,target:string}[]
   base?:BaseConfig
   tags?:string
   id: string
@@ -62,7 +65,16 @@ export async function loadNotes(){
   await saveBatch(initial)
   return initial
 }
-export const save=(n:Note)=>set(n.id,n,db)
+export const readNote=(id:string)=>get<Note>(id,db)
+export const save=(next:Note,before?:Note)=>db('readwrite',async store=>{
+  const disk=await promisifyRequest<Note|undefined>(store.get(next.id))
+  const result=mergeNote(disk,before,next)
+  const done=promisifyRequest(store.transaction)
+  store.put(result.note,next.id)
+  if(result.copy)store.add(result.copy,result.copy.id)
+  await done
+  return result
+})
 export const saveBatch=(notes:Note[])=>setMany(notes.map(n=>[n.id,n]),db)
 
 export function download(name:string, body:string){
@@ -93,6 +105,15 @@ export function parseBackup(json:string):Note[]{
     if(n.pinnedAt!==undefined&&(!Number.isSafeInteger(n.pinnedAt)||n.pinnedAt<0))throw Error()
     if(n.tags!==undefined&&typeof n.tags!=='string')throw Error()
     if(n.base&&(n.board||!validBase(n.base)))throw Error()
+    if(n.relations!==undefined){
+      if(!n.base||!Array.isArray(n.relations))throw Error()
+      n.relations=n.relations.flatMap(r=>{
+        if(!r||![r.source,r.base,r.target].every(id=>typeof id==='string'))throw Error()
+        const source=ids.get(r.source),base=ids.get(r.base),target=ids.get(r.target)
+        return source&&base&&target?[{source,base,target}]:[]
+      })
+    }
+    remapLinks(n.body,ids)
     return {...n,id:ids.get(n.id)!,folded:Array.isArray(n.folded)?n.folded:[],board:n.board?readBoard(n.board,ids):undefined}
   })
 }

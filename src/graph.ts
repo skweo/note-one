@@ -1,6 +1,8 @@
 import type { Edge, Node, Viewport } from '@xyflow/react'
 
-export type Card=Node<{text:string,image?:string,noteId?:string},'card'>
+export const components=['电阻','电容','电感','二极管','LED','开关','电池','电压源','接地','接点'] as const
+export type ComponentName=typeof components[number]
+export type Card=Node<{text:string,image?:string,noteId?:string,topic?:boolean,parent?:string,part?:ComponentName,vertical?:boolean,vertex?:boolean},'card'>
 export type Graph={nodes:Card[],edges:Edge[]}
 export type Board=Graph & {viewport?:Viewport}
 
@@ -11,7 +13,10 @@ export function card(text:string,x:number,y:number,width=248,height=110):Card{
 export function serialise({nodes,edges}:Graph):Graph{
   return {
     nodes:nodes.map(({id,position,width,height,data})=>({id,type:'card',position,width,height,data})),
-    edges:edges.map(({id,source,target,sourceHandle,targetHandle})=>({id,source,target,sourceHandle,targetHandle}))
+    edges:edges.map(({id,source,target,sourceHandle,targetHandle,type,label})=>({
+      id,source,target,sourceHandle,targetHandle,type:type==='smoothstep'||type==='step'?type:undefined,
+      label:typeof label==='string'?label:undefined
+    }))
   }
 }
 
@@ -21,6 +26,8 @@ export function readBoard(b:Board,ids:Map<string,string>):Board{
   for(const n of graph.nodes){
     if(typeof n.id!=='string'||seen.has(n.id)||typeof n.data.text!=='string'||
        ![n.position.x,n.position.y,n.width,n.height].every(Number.isFinite))throw Error()
+    if(n.data.part&&!components.includes(n.data.part))throw Error()
+    if(n.data.parent!==undefined&&typeof n.data.parent!=='string')throw Error()
     seen.add(n.id)
     if(n.data.noteId)n.data.noteId=ids.get(n.data.noteId)
     if(n.data.image&&!/^data:image\//.test(n.data.image))throw Error()
@@ -29,4 +36,62 @@ export function readBoard(b:Board,ids:Map<string,string>):Board{
   const v=b.viewport
   if(v&&[v.x,v.y,v.zoom].every(Number.isFinite)&&v.zoom>0)return {...graph,viewport:v}
   return graph
+}
+
+export function addBranch(g:Graph,parent?:Card){
+  const n=card(parent?'分支主题':'中心主题',0,0,180,60)
+  n.data={...n.data,topic:true,parent:parent?.id}
+  const nodes=[...g.nodes,n]
+  const edges=parent?[...g.edges,{id:crypto.randomUUID(),source:parent.id,target:n.id,sourceHandle:'right',targetHandle:'left'}]:g.edges
+  if(parent){
+    n.position={x:parent.position.x+250,y:parent.position.y}
+    while(nodes.some(other=>other!==n&&Math.abs(other.position.x-n.position.x)<195&&Math.abs(other.position.y-n.position.y)<82))n.position.y+=96
+  }
+  return {nodes,edges}
+}
+
+export function layoutTopics(g:Graph){
+  const topics=g.nodes.filter(n=>n.data.topic)
+  const visited=new Set<string>()
+  const positions=new Map<string,Card['position']>()
+  let y=0
+  function place(n:Card,x:number){
+    if(visited.has(n.id))return
+    visited.add(n.id)
+    const start=y
+    for(const child of topics.filter(c=>c.data.parent===n.id))place(child,x+(n.width||180)+76)
+    y=Math.max(y,start+(n.height||60)+36)
+    positions.set(n.id,{x,y:(start+y-(n.height||60)-36)/2})
+  }
+  const roots=topics.filter(n=>!topics.some(p=>p.id===n.data.parent))
+  const origin=roots[0]?.position||{x:0,y:0}
+  y=origin.y
+  for(const root of roots){place(root,origin.x);y+=50}
+  return {...g,nodes:g.nodes.map(n=>({...n,position:positions.get(n.id)||n.position}))}
+}
+
+export function linkGraph(g:Graph,items:{id:string,title:string,links:string[]}[]){
+  const nodes=g.nodes.filter(n=>!n.data.vertex)
+  const edges:Graph['edges']=[]
+  const ids=new Map<string,string>()
+  const radius=Math.max(230,items.length*212/(2*Math.PI))
+  const center=nodes.reduce((x,n)=>Math.max(x,n.position.x+(n.width||0)+180),0)+radius
+  items.forEach((item,i)=>{
+    const angle=i*2*Math.PI/items.length-Math.PI/2
+    const old=g.nodes.find(n=>n.data.vertex&&n.data.noteId===item.id)
+    const n=old?{...old}:card(item.title,center+Math.cos(angle)*radius,Math.sin(angle)*radius,190,66)
+    n.data={text:item.title,noteId:item.id,vertex:true}
+    nodes.push(n)
+    ids.set(item.id,n.id)
+  })
+  const keep=new Set(nodes.map(n=>n.id))
+  edges.push(...g.edges.filter(e=>!e.id.startsWith('graph-')&&keep.has(e.source)&&keep.has(e.target)))
+  for(const item of items)for(const link of new Set(item.links)){
+    const source=ids.get(item.id)!,target=ids.get(link)
+    if(target&&source!==target){
+      const id='graph-'+source+'-'+target
+      edges.push(g.edges.find(e=>e.id===id)??{id,source,target,sourceHandle:'right',targetHandle:'left'})
+    }
+  }
+  return {nodes,edges}
 }

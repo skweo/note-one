@@ -1,3 +1,5 @@
+import {Relations} from './Relations'
+import {relationIndex,titleOf} from './model'
 import {useState,useMemo} from 'react'
 import {Table2,Settings2,ArrowUpRight,X,Pencil,ArrowUpDown,Layers,Filter,List,Search,Plus,FileText,Star,Workflow,Paperclip,Check} from 'lucide-react'
 import {icons,ViewPanel} from './ViewPanel'
@@ -6,8 +8,11 @@ import {extractText} from '../storage'
 import type {Note} from '../storage'
 import {columns,defaults,viewsOf,makeView,saveViews,type View,indexEntries,project,value,type BaseConfig,type Entry,type Column} from './model'
 
-type Props={notes:Note[],config:BaseConfig,save:(c:BaseConfig)=>void,update:(n:Note)=>void,open:(n:Note)=>void,create:(folder?:string,board?:boolean,base?:boolean,favorite?:boolean)=>void}
-export function Base({notes,config,save,update,open,create}:Props){
+type Props={owner:Note,notes:Note[],config:BaseConfig,save:(c:BaseConfig)=>void,update:(n:Note)=>void,open:(n:Note)=>void,create:(folder?:string,board?:boolean,base?:boolean,favorite?:boolean)=>void}
+export function Base({owner,notes,config,save,update,open,create}:Props){
+  const [relating,relate]=useState<string>()
+  const source=notes.find(n=>n.id===relating)
+  const relations=useMemo(()=>relationIndex(notes,owner.id),[notes,owner.id])
   const [panel,set]=useState('')
   const [preview,peek]=useState<string>()
   const [rename,edit]=useState<string>()
@@ -36,6 +41,7 @@ export function Base({notes,config,save,update,open,create}:Props){
     set('')
     setLane(undefined)
     peek(undefined)
+    relate(undefined)
   }
   const options=(label:string,key:keyof View,items:readonly string[],all?:string)=><label>{label}
     <select aria-label={label} value={String(key==='group'?group:c[key])} onChange={e=>setConfig({[key]:e.target.value})}>
@@ -44,6 +50,16 @@ export function Base({notes,config,save,update,open,create}:Props){
     </select></label>
   const tool=(name:string,icon:React.ReactNode,active=false)=><button aria-expanded={panel===name} className={active?'on':''} onClick={()=>set(panel===name?'':name)}>{icon}{name}</button>
   function updateRow(r:Entry,p:Partial<Note>){update({...r.note,...p,updated:Date.now()})}
+  function related(r:Entry){
+    if(r.attachment||c.relationsVisible===false)return null
+    return <div className="related">
+      {relations.get(r.id)?.map(({note,via,reverse,removeFrom,relation},i)=><span key={i}>
+        <button title={(reverse?'来自 ':'关联到 ')+titleOf(via)} onClick={()=>open(note)}>{reverse?'↙ ':'↗ '}{titleOf(note)}</button>
+        <button title={'移除关联 '+titleOf(note)} onClick={()=>update({...removeFrom,relations:removeFrom.relations!.filter(item=>item!==relation),updated:Date.now()})}><X/></button>
+      </span>)}
+      <button title={'关联记录 '+r.name} onClick={()=>relate(r.id)}><Plus/>关联</button>
+    </div>
+  }
   function field(r:Entry,k:Column){
     if(k==='收藏')return <button title={r.note.favorite?'移除星标':'添加星标'} onClick={()=>updateRow(r,{favorite:!r.note.favorite})}><Star className={r.note.favorite?'star':''}/></button>
     if(k==='修改时间')return new Date(r.note.updated).toLocaleString('zh-CN',{month:'2-digit',day:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})
@@ -75,7 +91,7 @@ export function Base({notes,config,save,update,open,create}:Props){
     return <div key={r.id} className="base-card" draggable={movable}
       onDragStart={e=>{e.dataTransfer.setData('text/plain',r.name);setDrag(r.id)}} onDragEnd={()=>setDrag(undefined)}>
       {!cards&&<p>{summary(r)}</p>}
-      {link(r)}{c.visible.filter(k=>!cards||k!==group).map(k=><div className="prop" key={k}><small>{k}</small>{field(r,k)}</div>)}
+      {link(r)}{related(r)}{c.visible.filter(k=>!cards||k!==group).map(k=><div className="prop" key={k}><small>{k}</small>{field(r,k)}</div>)}
     </div>
   }
   function drop(name:string){
@@ -118,9 +134,10 @@ export function Base({notes,config,save,update,open,create}:Props){
         {options('所在笔记本','folder',folders,'全部笔记本')}
         <label><input type="checkbox" checked={c.favorite} onChange={e=>setConfig({favorite:e.target.checked})}/>仅收藏</label>
       </>}
+      {panel==='属性'&&<label><input type="checkbox" checked={c.relationsVisible!==false} onChange={e=>setConfig({relationsVisible:e.target.checked})}/>关联数据库</label>}
       {panel==='属性'&&columns.map(k=><label key={k}><input type="checkbox" checked={c.visible.includes(k)} onChange={e=>setConfig({visible:e.target.checked?[...c.visible,k]:c.visible.filter(x=>x!==k)})}/>{k}</label>)}
       {panel==='搜索'&&<input type="search" autoFocus aria-label="搜索当前视图" placeholder="名称、类型、标签或笔记本" value={c.search} onChange={e=>setConfig({search:e.target.value})}/>}
-      {panel==='新建'&&['笔记','画布','Base'].map(k=><button key={k} onClick={()=>create(c.folder||undefined,k==='画布',k==='Base')}><Plus/>{k}</button>)}
+      {panel==='新建'&&['笔记','画布','Base'].map(k=><button key={k} onClick={()=>create(c.folder||undefined,k==='画布',k==='Base',c.favorite)}><Plus/>{k}</button>)}
       <button className="reset" onClick={()=>{setConfig({...defaults,mode:c.mode,source:'全部内容'});set('')}}>重置视图</button>
     </div>}
     {c.search&&panel!=='搜索'&&<button onClick={()=>setConfig({search:''})}>清除搜索「{c.search}」 ×</button>}
@@ -147,12 +164,13 @@ export function Base({notes,config,save,update,open,create}:Props){
     [...groups].map(([title,items])=><div key={title}>
       {title&&<h3>{title} <small>{items.length}</small></h3>}
       {c.mode==='表格'?<div className="tableWrap"><table><thead><tr>
-        {['名称',...c.visible].map(k=><th key={k}><button onClick={()=>setConfig({sort:k as BaseConfig['sort'],reverse:c.sort===k?!c.reverse:false})}>{k}{c.sort===k?(c.reverse?' ↓':' ↑'):''}</button></th>)}
+        {['名称',...c.visible].map(k=><th key={k}><button onClick={()=>setConfig({sort:k as BaseConfig['sort'],reverse:c.sort===k?!c.reverse:false})}>{k}{c.sort===k?(c.reverse?' ↓':' ↑'):''}</button></th>)}{c.relationsVisible!==false&&<th>关联数据库</th>}
       </tr></thead>
-      <tbody>{items.map(r=><tr key={r.id}><td>{link(r)}</td>{c.visible.map(k=><td key={k}>{field(r,k)}</td>)}</tr>)}</tbody></table></div>:
-      c.mode==='列表'?items.map(r=><div className="list-line" key={r.id}>{link(r)}{c.visible.map(k=><div key={k}>{field(r,k)}</div>)}</div>):
+      <tbody>{items.map(r=><tr key={r.id}><td>{link(r)}</td>{c.visible.map(k=><td key={k}>{field(r,k)}</td>)}{c.relationsVisible!==false&&<td>{related(r)}</td>}</tr>)}</tbody></table></div>:
+      c.mode==='列表'?items.map(r=><div className="list-line" key={r.id}>{link(r)}{related(r)}{c.visible.map(k=><div key={k}>{field(r,k)}</div>)}</div>):
       <div className="tiles">{items.map(tile)}</div>}
     </div>)}
+    {source&&<Relations owner={owner} notes={notes} source={source} update={update} open={open} close={close}/>}
     {opened&&<div className={'view-shade '+(c.opening==='居中预览'?'center':'')} onMouseDown={e=>{if(e.currentTarget===e.target)close()}}>
       <div className="view-panel preview-page" role="dialog" aria-label="页面预览">
         <div className="panel-head"><button onClick={()=>open(opened)}><ArrowUpRight/>整页打开</button><button autoFocus title="关闭预览" onClick={close}><X/></button></div>
