@@ -40,6 +40,8 @@ npm ci
 npm run desktop:build
 ```
 
+构建桌面端还需要 Rust stable 工具链和 Windows 的桌面 C++ 构建工具。安装完成后重新打开终端，让 `cargo` 命令加入 PATH。
+
 生成的安装包包括 NSIS 安装程序和 MSI 安装程序。桌面端直接使用 Rust 命令处理文件夹选择、打开目录、自动备份和 MCP 桥接，不需要额外启动 `Note One.cmd`。当前桌面端只发布 Windows 版本，iOS 和 Linux 暂不包含在构建目标中。
 
 ## 写笔记

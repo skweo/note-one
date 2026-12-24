@@ -145,6 +145,7 @@ function Sheet({note,patch,api,focusTitle,theme,pages,go,jump,create}:{pages:Pag
 function App({initial}:{initial:Note[]}){
   const settings=usePreferences()
   const {theme}=settings
+  const desktop=typeof window!=='undefined'&&'__TAURI_INTERNALS__' in window
   useEffect(()=>{
     if(typeof window==='undefined'||!('__TAURI_INTERNALS__' in window))return
     void import('@tauri-apps/api/window').then(({getCurrentWindow})=>getCurrentWindow().setTheme(theme).catch(()=>{}))
@@ -544,7 +545,7 @@ function App({initial}:{initial:Note[]}){
   const results=modal==='回收站'?notes.filter(n=>n.trash):modal==='我的收藏'?active.filter(n=>n.favorite):
     []
   const folderDialog=modal==='移动到笔记本'||modal==='新建笔记本'
-  return <div className={'app '+theme+' '+settings.classes+(current?.board?' drawing':'')+(hidden?' compact':'')}>
+  return <div className={'app '+theme+' '+settings.classes+(desktop?' desktop':'')+(current?.board?' drawing':'')+(hidden?' compact':'')}>
     <button className="sidebar-toggle" title={hidden?'展开侧栏':'收起侧栏'} aria-label={hidden?'展开侧栏':'收起侧栏'} aria-expanded={!hidden} onClick={()=>setHidden(!hidden)}>
       {hidden?<PanelLeft/>:<ArrowLeft/>}
     </button>

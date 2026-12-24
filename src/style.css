@@ -80,4 +80,12 @@ section p,.empty{color:#78837c;line-height:1.9;padding:6px}
 .empty{text-align:center;margin-top:18vh}
 .empty button{margin:auto}
 .toast{position:fixed;z-index:4000;bottom:32px;left:50%;transform:translateX(-50%);background:#1f372d;color:white;padding:12px 21px;border-radius:10px}
+.desktop{--desktop-header-height:58px}
+.desktop header{min-height:var(--desktop-header-height);padding-left:24px}
+.desktop .sidebar-toggle{top:12px;left:12px}
+.desktop .page-tabs{height:56px}
+.desktop .scroll{overscroll-behavior:contain}
+.desktop article{width:min(900px,calc(100% - 128px));margin-top:32px}
+.desktop .menu, .desktop section[role=dialog]{box-shadow:0 16px 50px #14271f24,0 3px 10px #14271f12}
+@media(max-width:1080px){.desktop article{width:calc(100% - 72px)}}
 @media(max-width:1080px){header small{display:none}article{margin-top:24px}.title{font-size:31px}}

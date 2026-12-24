@@ -17,6 +17,9 @@
         "height": 820,
         "minWidth": 900,
         "minHeight": 600,
+        "center": true,
+        "focus": true,
+        "shadow": true,
         "resizable": true,
         "fullscreen": false
       }
