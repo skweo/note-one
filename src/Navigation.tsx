@@ -11,11 +11,17 @@ export type Go=(n:Note,at?:Anchor)=>void
 export type Jump=Anchor & {id:string}
 const icon=(n:Note)=>n.base?<Table2/>:n.board?<Workflow/>:<FileText/>
 
-export function Tabs({tabs,id,go,close,add}:{tabs:Note[],id?:string,go:Go,close:(n:Note)=>void,add:()=>void}){
+export function Tabs({tabs,id,go,close,add,reorder}:{tabs:Note[],id?:string,go:Go,close:(n:Note)=>void,add:()=>void,reorder:(from:string,to:string)=>void}){
   const strip=useRef<HTMLDivElement>(null)
+  const [dragging,setDragging]=useState<string>()
   useLayoutEffect(()=>{strip.current?.querySelector('[aria-selected=true]')?.scrollIntoView({block:'nearest',inline:'nearest'})},[id])
   return <div className="page-tabs" role="tablist" aria-label="打开的页面" ref={strip}>
-    {tabs.map(n=><div key={n.id} className={n.id===id?'active':''} onAuxClick={e=>{if(e.button===1)close(n)}}>
+    {tabs.map(n=><div key={n.id} draggable className={(n.id===id?'active ':'')+(dragging===n.id?'dragging':'')}
+      onDragStart={e=>{setDragging(n.id);e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',n.id)}}
+      onDragEnd={()=>setDragging(undefined)}
+      onDragOver={e=>{e.preventDefault();e.dataTransfer.dropEffect='move'}}
+      onDrop={e=>{e.preventDefault();const from=e.dataTransfer.getData('text/plain');setDragging(undefined);if(from&&from!==n.id)reorder(from,n.id)}}
+      onAuxClick={e=>{if(e.button===1)close(n)}}>
       <button role="tab" aria-selected={n.id===id} title={n.folder+' / '+titleOf(n)} onClick={()=>go(n)}>{icon(n)}<span>{titleOf(n)}</span></button>
       <button title={'关闭标签「'+titleOf(n)+'」'} onClick={()=>close(n)}><X/></button>
     </div>)}

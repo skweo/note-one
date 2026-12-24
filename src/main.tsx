@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useEffect, useRef, useState, lazy, Suspense } from 'react'
+import { useCallback, useLayoutEffect, useEffect, useMemo, useRef, useState, lazy, Suspense } from 'react'
 import {Tabs,Outline,SearchDialog,pageOf,useJump,type Jump,type Go} from './Navigation'
 import {Wiki} from './editor/Wiki'
 import type {Page} from './knowledge'
@@ -38,6 +38,14 @@ const root=createRoot(document.getElementById('root')!)
 type Theme='light'|'dark'
 const time=(n:Note)=>new Date(n.updated).toLocaleString('zh-CN',{month:'long',day:'numeric',hour:'2-digit',minute:'2-digit'})
 type Modal='设置'|'搜索笔记'|'我的收藏'|'回收站'|'新建笔记本'|'移动到笔记本'|'备份与导入'|'本地文件夹'|null
+type SidebarOrder={folders:string[],notes:Record<string,string[]>}
+const sidebarOrderKey='note-one.sidebar.order'
+function readSidebarOrder():SidebarOrder{
+  try{
+    const value=JSON.parse(localStorage.getItem(sidebarOrderKey)||'null') as Partial<SidebarOrder>|null
+    return {folders:Array.isArray(value?.folders)?value.folders.filter(x=>typeof x==='string'):[],notes:value?.notes&&typeof value.notes==='object'?Object.fromEntries(Object.entries(value.notes).filter(([,ids])=>Array.isArray(ids)&&ids.every(id=>typeof id==='string'))):{}}
+  }catch{return {folders:[],notes:{}}}
+}
 
 async function uploadFile(file:File):Promise<string>{
   return new Promise((resolve,reject)=>{
@@ -120,11 +128,72 @@ function App({initial}:{initial:Note[]}){
     setTabs(old=>old.filter(key=>key!==n.id))
     if(n.id===id)select(tabs[index+1]||tabs[index-1])
   }
+  function reorderTabs(from:string,to:string){
+    setTabs(old=>{
+      const next=old.slice(),fromIndex=next.indexOf(from),toIndex=next.indexOf(to)
+      if(fromIndex<0||toIndex<0||fromIndex===toIndex)return old
+      next.splice(fromIndex,1)
+      next.splice(toIndex,0,from)
+      return next
+    })
+  }
   const go:Go=(n,at)=>{
     select(n)
     if(at)setJump({id:n.id,block:at.block,node:at.node})
   }
-  const folders=Array.from(new Set(active.map(n=>n.folder)))
+  const [sidebarOrder,setSidebarOrder]=useState<SidebarOrder>(readSidebarOrder)
+  useEffect(()=>{localStorage.setItem(sidebarOrderKey,JSON.stringify(sidebarOrder))},[sidebarOrder])
+  const folders=useMemo(()=>{
+    const present=new Set(active.map(n=>n.folder))
+    return [...sidebarOrder.folders.filter(folder=>present.has(folder)),...Array.from(present).filter(folder=>!sidebarOrder.folders.includes(folder))]
+  },[active,sidebarOrder.folders])
+  function orderedNotes(folder:string){
+    const list=active.filter(n=>n.folder===folder)
+    const order=sidebarOrder.notes[folder]||[]
+    const rank=new Map(order.map((id,index)=>[id,index]))
+    return list.sort((a,b)=>{
+      const pinned=(b.pinnedAt?1:0)-(a.pinnedAt?1:0)
+      if(pinned)return pinned
+      return (rank.get(a.id)??Number.MAX_SAFE_INTEGER)-(rank.get(b.id)??Number.MAX_SAFE_INTEGER)||b.updated-a.updated
+    })
+  }
+  function updateSidebarOrder(next:SidebarOrder){setSidebarOrder(next)}
+  function moveSidebarItem<T>(items:T[],from:number,to:number){
+    const next=items.slice(),[item]=next.splice(from,1)
+    next.splice(Math.max(0,Math.min(to,next.length)),0,item)
+    return next
+  }
+  function handleSidebarDrop(e:React.DragEvent, target:{type:'folder',folder:string,after?:boolean}|{type:'note',folder:string,noteId:string,after?:boolean}){
+    e.preventDefault()
+    const raw=e.dataTransfer.getData('text/plain')
+    if(!raw)return
+    const [kind,...rest]=raw.split(':')
+    if(kind==='folder'){
+      const source=rest.join(':')
+      if(target.type!=='folder'||source===target.folder)return
+      const nextFolders=folders.slice(),from=nextFolders.indexOf(source),to=nextFolders.indexOf(target.folder)
+      if(from<0||to<0)return
+      const insert=to+(target.after?1:0)-(from<to?1:0)
+      updateSidebarOrder({...sidebarOrder,folders:moveSidebarItem(nextFolders,from,insert)})
+      return
+    }
+    if(kind!=='note')return
+    const noteId=rest.join(':')
+    const note=live.current.find(n=>n.id===noteId&&!n.trash)
+    if(!note)return
+    const sourceFolder=note.folder
+    const destinationFolder=target.folder
+    const sourceIds=orderedNotes(sourceFolder).map(n=>n.id).filter(id=>id!==noteId)
+    const destinationIds=destinationFolder===sourceFolder?sourceIds:orderedNotes(destinationFolder).map(n=>n.id).filter(id=>id!==noteId)
+    if(target.type==='note'){
+      const targetIndex=destinationIds.indexOf(target.noteId)
+      if(targetIndex<0)return
+      destinationIds.splice(Math.max(0,targetIndex+(target.after?1:0)),0,noteId)
+    }else destinationIds.push(noteId)
+    const notes={...sidebarOrder.notes,[sourceFolder]:sourceIds,[destinationFolder]:destinationIds}
+    updateSidebarOrder({...sidebarOrder,notes})
+    if(sourceFolder!==destinationFolder)storeNote({...note,folder:destinationFolder,updated:Date.now()})
+  }
   const [expanded,setExpanded]=useState([current?.folder])
   const [hidden,setHidden]=useState(false)
   const [menu,setMenu]=useState(false)
@@ -431,11 +500,18 @@ function App({initial}:{initial:Note[]}){
       <button onClick={()=>show('搜索笔记')}><Search/>搜索笔记<kbd>Ctrl K</kbd></button>
       <button onClick={()=>show('我的收藏')}><Star/>我的收藏<small>{active.filter(n=>n.favorite).length}</small></button>
       <div className="section">笔记本<button title="新建笔记本" onClick={()=>show('新建笔记本')}><Plus/></button></div>
-      <nav>{folders.map((folder,i)=>{
+      <nav onDragOver={e=>e.preventDefault()}>{folders.map((folder,i)=>{
         const open=expanded.includes(folder)
-        const list=active.filter(n=>n.folder===folder).sort((a,b)=>(b.pinnedAt??0)-(a.pinnedAt??0))
-        return <div key={folder} className={'group tone'+i%4}>
-          <div className="folder">
+        const list=orderedNotes(folder)
+        return <div key={folder} className={'group tone'+i%4}
+          onDragOver={e=>{if(e.dataTransfer.types.includes('text/plain'))e.preventDefault()}}
+          onDrop={e=>handleSidebarDrop(e,{type:'folder',folder})}>
+          <div className="folder" draggable
+            onDragStart={e=>{e.stopPropagation();e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain','folder:'+folder);e.currentTarget.parentElement?.classList.add('dragging')}}
+            onDragEnd={e=>e.currentTarget.parentElement?.classList.remove('dragging')}
+            onDragOver={e=>{e.preventDefault();e.stopPropagation();e.currentTarget.parentElement?.classList.add('drop-target')}}
+            onDragLeave={e=>e.currentTarget.parentElement?.classList.remove('drop-target')}
+            onDrop={e=>{e.preventDefault();e.stopPropagation();e.currentTarget.parentElement?.classList.remove('drop-target');const after=e.clientY>e.currentTarget.getBoundingClientRect().top+e.currentTarget.getBoundingClientRect().height/2;handleSidebarDrop(e,{type:'folder',folder,after})}}>
             <button aria-expanded={open} onClick={()=>setExpanded(open?expanded.filter(f=>f!==folder):[...expanded,folder])}>
               {open?<ChevronDown/>:<ChevronRight/>}{open?<FolderOpen/>:<FolderClosed/>}<span>{folder}</span>
             </button>
@@ -444,7 +520,12 @@ function App({initial}:{initial:Note[]}){
           <div className="folderList" inert={!open}><div>{list.map(n=>{
             const title=titleOf(n)
             const pin=n.pinnedAt?'取消置顶':'置顶'
-            return <div key={n.id} className={'doc-row'+(n.id===id?' current':'')+(n.pinnedAt?' pinned':'')}>
+            return <div key={n.id} draggable className={'doc-row'+(n.id===id?' current':'')+(n.pinnedAt?' pinned':'')}
+              onDragStart={e=>{e.stopPropagation();e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain','note:'+n.id);e.currentTarget.classList.add('dragging')}}
+              onDragEnd={e=>e.currentTarget.classList.remove('dragging')}
+              onDragOver={e=>{e.preventDefault();e.stopPropagation();e.currentTarget.classList.add('drop-target')}}
+              onDragLeave={e=>e.currentTarget.classList.remove('drop-target')}
+              onDrop={e=>{e.preventDefault();e.stopPropagation();e.currentTarget.classList.remove('drop-target');const after=e.clientY>e.currentTarget.getBoundingClientRect().top+e.currentTarget.getBoundingClientRect().height/2;handleSidebarDrop(e,{type:'note',folder,noteId:n.id,after})}}>
               <button className={'doc '+(n.id===id?'active':'')} title={title} aria-current={n.id===id?'page':undefined} onClick={()=>select(n)}>
                 {n.base?<Table2/>:n.board?<Workflow/>:<FileText/>}<span>{title}</span>{n.board&&<small>画布</small>}
               </button>
@@ -500,7 +581,7 @@ function App({initial}:{initial:Note[]}){
           </div>
         </>}
       </header>
-      <Tabs tabs={tabs} id={id} close={closeTab} go={go} add={()=>add()}/>
+      <Tabs tabs={tabs} id={id} close={closeTab} go={go} add={()=>add()} reorder={reorderTabs}/>
       {stale&&id&&<button className="sync-notice" disabled={saving||failed} onClick={()=>void sync(id,true)}>此页在其他窗口有更新，点击载入最新内容</button>}
       <div className="document-frame">
       <div className="scroll" ref={scroller} key={id+'-'+revision}>

@@ -12,6 +12,12 @@
 
 /* Keep actions outside the page button so they never open the page. */
 .doc-row{display:flex;align-items:center;position:relative;border-radius:8px;min-width:0}
+.doc-row[draggable=true]{cursor:grab}
+.doc-row[draggable=true]:active{cursor:grabbing}
+.doc-row.dragging,.group.dragging{opacity:.45}
+.group .folder[draggable=true]{cursor:grab}
+.group .folder[draggable=true]:active{cursor:grabbing}
+.group.drop-target>.folder,.doc-row.drop-target{outline:1px dashed var(--accent);outline-offset:-1px;background:var(--chip)}
 .app .doc-row .doc{flex:1;min-width:0;width:100%;padding-right:9px}
 .app .doc-row.pinned .doc{padding-right:61px}
 .app .doc-row:is(:hover,:focus-within,.current) .doc{padding-right:61px}

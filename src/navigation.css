@@ -2,7 +2,10 @@
 .document-frame>.scroll{min-width:0}
 .page-tabs,.page-tabs>div,.scopes,.outline h4{display:flex;align-items:center}
 .page-tabs{background:var(--surface);border-bottom:1px solid var(--line);overflow-x:auto;flex:none;padding:4px 10px 0;gap:3px;scrollbar-width:thin}
-.page-tabs>div{border:1px solid transparent;border-radius:8px 8px 0 0;flex:none;max-width:202px;padding-right:4px}
+.page-tabs>div{border:1px solid transparent;border-radius:8px 8px 0 0;flex:0 0 190px;width:190px;max-width:190px;padding-right:4px;transition:background .14s,border-color .14s,opacity .14s,transform .14s}
+.page-tabs>div.dragging{opacity:.45;transform:scale(.98)}
+.page-tabs>div[draggable=true]{cursor:grab}
+.page-tabs>div[draggable=true]:active{cursor:grabbing}
 .page-tabs>div.active{background:var(--bg);color:var(--accent);border-color:var(--line);border-bottom-color:transparent}
 :is(.page-tabs,.outline,.wiki-menu) button,.sync-notice{display:flex;align-items:center;background:transparent;gap:7px;border:0;color:inherit;cursor:pointer;font:inherit;padding:5px;border-radius:5px;min-width:0}
 .page-tabs button[role=tab]{padding:7px 8px;font-size:13px}
