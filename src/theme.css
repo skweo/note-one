@@ -1,6 +1,7 @@
 .app{--bg:#fff;--fg:#25332c;--surface:#f6f8f6;--accent:#256249;--hint:#64776d;--chip:#e3f2e9;--muted:#65756c;background:var(--bg);color:var(--fg);color-scheme:light}
 .app.dark{--bg:#191d1c;--surface:#222725;--fg:#e1e9e6;--line:#373f3b;--hint:#a4b5ae;--muted:#a3b3ab;--hover:#313c36;--accent:#9cdcbc;--chip:#30483d;--ink:#346e55;color-scheme:dark}
 .dark :is(aside,header,section,.menu){background:var(--surface);color:var(--fg);border-color:var(--line)}
+.dark .sidebar-toggle{background:var(--surface);color:var(--fg);border-color:var(--line)}
 .dark :is(footer,.section){border-color:var(--line)}
 .dark :is(.meta,.crumb,.section,footer,aside>button:not(.new) svg,footer svg,.doc svg,.empty,section p,.folder button:first-child svg:first-child){color:var(--hint)}
 .dark .brand,.dark .crumb strong,.dark article input.title,.dark article .bn-block-content[data-content-type=heading]{color:var(--fg)}

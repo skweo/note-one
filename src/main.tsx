@@ -96,6 +96,10 @@ function Sheet({note,patch,api,focusTitle,theme,pages,go,jump,create}:{pages:Pag
 function App({initial}:{initial:Note[]}){
   const settings=usePreferences()
   const {theme}=settings
+  useEffect(()=>{
+    if(typeof window==='undefined'||!('__TAURI_INTERNALS__' in window))return
+    void import('@tauri-apps/api/window').then(({getCurrentWindow})=>getCurrentWindow().setTheme(theme).catch(()=>{}))
+  },[theme])
   const [notes,setNotes]=useState(initial)
   const live=useRef(initial)
   const [id,setId]=useState(()=>initial.find(n=>!n.trash&&n.id===(sessionStorage.getItem('activePage')||localStorage.getItem('current')))?.id||initial.find(n=>!n.trash)?.id)
@@ -492,8 +496,11 @@ function App({initial}:{initial:Note[]}){
     []
   const folderDialog=modal==='移动到笔记本'||modal==='新建笔记本'
   return <div className={'app '+theme+' '+settings.classes+(current?.board?' drawing':'')+(hidden?' compact':'')}>
+    <button className="sidebar-toggle" title={hidden?'展开侧栏':'收起侧栏'} aria-label={hidden?'展开侧栏':'收起侧栏'} aria-expanded={!hidden} onClick={()=>setHidden(!hidden)}>
+      {hidden?<PanelLeft/>:<ArrowLeft/>}
+    </button>
     <div className="sidebar" inert={hidden}><aside>
-      <div className="brand"><img width="32" src="/mark.svg"/>Note One</div>
+      <div className="brand">Note One</div>
       <button className="new" onClick={()=>add()}><Plus/>新建笔记<kbd>Ctrl Alt N</kbd></button>
       <button onClick={()=>add(undefined,true)}><Workflow/>新建画布</button>
       <button onClick={()=>add(undefined,false,true)}><Table2/>新建 Base</button>
@@ -549,7 +556,6 @@ function App({initial}:{initial:Note[]}){
     {!hidden&&<SidebarResize collapse={()=>setHidden(true)}/>}
     <main>
       <header>
-        <button title="切换侧栏 (Ctrl+\)" aria-label="切换侧栏" aria-expanded={!hidden} onClick={()=>setHidden(!hidden)}>{hidden?<ArrowLeft/>:<PanelLeft/>}</button>
         <i/><div className="crumb">{current&&<><span>{current.folder}</span><ChevronRight/>{current.board||current.base?
           <input key={id} className="boardTitle" aria-label={current.base?'Base 标题':'画布标题'} placeholder={current.base?'未命名 Base':'未命名画布'} autoFocus={newId.current===id} value={current.title} onChange={e=>patch({title:e.target.value})} onKeyDown={e=>{if(e.key==='Enter'&&!e.nativeEvent.isComposing)e.currentTarget.blur()}}/>:<strong>{titleOf(current)}</strong>}</>}</div>
         {failed?<button className="error" onClick={()=>show('备份与导入')}>保存失败，请导出备份</button>:current&&<small>{saving?'保存中…':<><Check/>已保存到本机</>}</small>}

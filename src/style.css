@@ -10,7 +10,7 @@
 .app button.new:hover{background:#174735}
 .app button:disabled{opacity:.5}
 aside{width:clamp(236px,19.2vw,288px);flex:none;display:flex;flex-direction:column;padding:0 15px 14px;background:#f7f8f5;border-right:1px solid var(--line);color:#474e4a}
-.brand{display:flex;align-items:center;gap:10px;font-weight:680;font-size:21px;letter-spacing:-.8px;color:#25352e;margin:24px 9px 27px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:680;font-size:21px;letter-spacing:-.8px;color:#25352e;margin:24px 9px 27px;padding-left:38px}
 aside>.new{margin-bottom:12px;height:41px}
 kbd,small{font:12px "Segoe UI","Microsoft YaHei UI",sans-serif;margin-left:auto;color:var(--muted)}
 kbd{font-size:11px;padding:2px 5px;border:1px solid #151f191f;border-radius:4px}
@@ -35,7 +35,11 @@ nav{overflow:auto;flex:1}
 .app :where(aside,header,section) button span,.crumb>*:not(svg){white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 footer{padding-top:12px;border-top:1px solid #e3e8e3;color:#646c66}
 main{min-width:0;flex:1;display:flex;flex-direction:column}
+.sidebar-toggle{position:fixed;left:12px;top:12px;z-index:60;width:34px;height:34px;display:flex;align-items:center;justify-content:center;padding:0;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--hint);box-shadow:0 3px 12px #20382a12;cursor:pointer}
+.sidebar-toggle:hover{background:var(--chip);color:var(--accent)}
+.sidebar-toggle svg{width:18px;height:18px;stroke-width:1.7}
 header{display:flex;align-items:center;gap:5px;padding:0 26px 0 22px;min-height:62px;border-bottom:1px solid #eff1ed;color:#5c655f}
+.app header{background:var(--surface)}
 header i{height:17px;border-right:1px solid var(--line);margin:0 9px}
 .crumb,header small,.meta{display:flex;align-items:center;gap:8px}
 .crumb{flex:1;min-width:0;font-size:13px;color:#7c857e}
