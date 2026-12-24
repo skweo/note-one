@@ -500,7 +500,7 @@ function App({initial}:{initial:Note[]}){
       {hidden?<PanelLeft/>:<ArrowLeft/>}
     </button>
     <div className="sidebar" inert={hidden}><aside>
-      <div className="brand">Note One</div>
+      <div className="brand" aria-hidden="true" />
       <button className="new" onClick={()=>add()}><Plus/>新建笔记<kbd>Ctrl Alt N</kbd></button>
       <button onClick={()=>add(undefined,true)}><Workflow/>新建画布</button>
       <button onClick={()=>add(undefined,false,true)}><Table2/>新建 Base</button>
