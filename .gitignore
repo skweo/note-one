@@ -3,3 +3,11 @@ dist/
 output/
 .playwright-cli/
 *.log
+.env*
+!.env.example
+*.local
+*.tsbuildinfo
+.DS_Store
+Note-One-*.json
+Backups/
+coverage/

@@ -1,18 +1,4 @@
-.drawing{--hover:#323837;--line:#343937;background:#1e2121}
-.drawing aside,.drawing header{background:#242827;color:#cfd6d3;border-color:var(--line)}
-.drawing :is(.brand,.doc svg,footer,.section,small,.new kbd,aside svg){color:#c6cfca}
-.drawing .brand{color:#f9faf9}
-.drawing :is(footer,.section){border-color:#393f3d}
-.drawing .doc.active,.drawing .doc.active:hover{background:#364e46;color:#b6f5d8}
-.drawing .doc.active svg,.drawing .doc.active small{color:#b6f5d8}
-.drawing .new{background:#37775f}
-.drawing .crumb{color:#acb9b4}
-.drawing .menu,.drawing section{background:#2a302e;color:#e3ebe7}
-.drawing .menu button.error{color:#ff9a91}
 .drawing .scroll{scrollbar-gutter:auto;overflow:hidden}
-.drawing .boardTitle{background:none;border:none;outline:none;color:#f6f7f6;padding:5px 8px;border-radius:5px;min-width:0;font:500 15px inherit;font-size:15px;font-family:inherit}
-.drawing .boardTitle:focus,.drawing .boardTitle:hover{background:#363d3a}
-.boardTitle::placeholder{color:#c2ccc6}
 .workspace{position:relative;height:100%;color:#dee6e3;isolation:isolate}
 .workspace .react-flow{--xy-background-color:#1c1f1f;--xy-connectionline-stroke:#83d9bb;--xy-connectionline-stroke-width:2;--xy-handle-background-color:#8cdbbc;--xy-handle-border-color:#222927}
 .workspace .react-flow__edge.selected path.react-flow__edge-path,.workspace .react-flow__edge:hover path.react-flow__edge-path{stroke:#82ddbb!important;stroke-width:2.8!important}

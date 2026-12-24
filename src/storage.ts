@@ -2,7 +2,10 @@ import { createStore, set, setMany, values } from 'idb-keyval'
 import type { PartialBlock } from '@blocknote/core'
 import { readBoard, type Board } from './graph'
 
+import { defaults, columns, type BaseConfig } from './base/model'
 export type Note = {
+  base?:BaseConfig
+  tags?:string
   id: string
   folder: string
   title: string
@@ -86,6 +89,12 @@ export function parseBackup(json:string):Note[]{
     if(typeof n?.title!=='string'||typeof n.folder!=='string'||!Array.isArray(n.body)||!n.body.length
       ||!n.body.every(b=>b && typeof b.type==='string')||!Number.isFinite(n.updated)) throw Error()
     if(typeof n.id!=='string'||ids.size!==backup.notes.length)throw Error()
+    if(n.tags!==undefined&&typeof n.tags!=='string')throw Error()
+    if(n.base){
+      if(n.board||!Array.isArray(n.base.visible)||!n.base.visible.every(c=>columns.includes(c)))throw Error()
+      for(const k of Object.keys(defaults) as (keyof BaseConfig)[])if(typeof defaults[k]!==typeof n.base[k])throw Error()
+      if(!['表格','卡片'].includes(n.base.mode)||!['无','笔记本','类型','收藏'].includes(n.base.group)||!['名称',...columns].includes(n.base.sort))throw Error()
+    }
     return {...n,id:ids.get(n.id)!,folded:Array.isArray(n.folded)?n.folded:[],board:n.board?readBoard(n.board,ids):undefined}
   })
 }

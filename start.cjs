@@ -10,7 +10,8 @@ const mime = {'.css':'text/css','.js':'text/javascript','.svg':'image/svg+xml','
 function open(){
   if(!process.argv.includes('--quiet'))execFile('explorer.exe',[address])
 }
-const server=http.createServer((req,res)=>{
+const local=require('./server/local.cjs').localAPI({address})
+const server=http.createServer((req,res)=>local(req,res,()=>{
   function reject(){res.writeHead(404);res.end()}
   if(req.headers.host!==host+':'+port||req.method!=='GET')return reject()
   if(req.url==='/status'){res.end('Note One');return}
@@ -22,7 +23,7 @@ const server=http.createServer((req,res)=>{
     res.writeHead(200,{'Content-Type':mime[path.extname(file)]||'application/octet-stream','Cache-Control':'no-cache'})
     res.end(data)
   })
-})
+}))
 server.on('error',error=>{
   if(error.code!=='EADDRINUSE')throw error
   http.get(address+'/status',res=>{

@@ -1,0 +1,83 @@
+.app{--bg:#fff;--fg:#25332c;--surface:#f6f8f6;--accent:#256249;--hint:#64776d;--chip:#e3f2e9;--muted:#65756c;background:var(--bg);color:var(--fg);color-scheme:light}
+.app.dark{--bg:#191d1c;--surface:#222725;--fg:#e1e9e6;--line:#373f3b;--hint:#a4b5ae;--muted:#a3b3ab;--hover:#313c36;--accent:#9cdcbc;--chip:#30483d;--ink:#346e55;color-scheme:dark}
+.dark :is(aside,header,section,.menu){background:var(--surface);color:var(--fg);border-color:var(--line)}
+.dark :is(footer,.section){border-color:var(--line)}
+.dark :is(.meta,.crumb,.section,footer,aside>button:not(.new) svg,footer svg,.doc svg,.empty,section p,.folder button:first-child svg:first-child){color:var(--hint)}
+.dark .brand,.dark .crumb strong,.dark article input.title,.dark article .bn-block-content[data-content-type=heading]{color:var(--fg)}
+.dark button.new:hover{background:#3b8264}
+.dark .doc.active,.dark .doc.active:hover,.dark .bn-editor .fold-switch:hover,.dark .bn-editor .fold-switch[aria-expanded=false]{background:var(--chip);color:var(--accent)}
+.dark .doc.active svg,.dark article .bn-block-content[data-content-type=toggleListItem],.dark .fold-switch:before,.dark header small svg{color:var(--accent)}
+.dark .bn-editor .fold-switch:before{border-color:var(--accent)}
+.dark .bn-editor .bn-block-outer .fold-switch[aria-expanded=false]{background:var(--chip)}
+.dark article .bn-container,.dark .bn-editor{--bn-colors-editor-background:var(--bg);--bn-colors-editor-text:var(--fg);background:var(--bg);color:var(--fg)}
+.dark button.error{color:#ffb3ac}
+.dark input,.dark textarea,.dark select{color:var(--fg);background-color:var(--bg);border-color:var(--line)}
+.dark article input.title{background:transparent}
+.dark input::placeholder,.dark textarea::placeholder{color:#91a29a}
+.dark kbd{border-color:#ffffff36}
+.boardTitle{background:transparent;border:none;outline:none;color:var(--fg);padding:6px 9px;border-radius:6px;min-width:0;flex:1;max-width:460px;font-size:15px;font-family:inherit;font-weight:600}
+.boardTitle:is(:focus,:hover){background:var(--hover)}
+.light .workspace{color:var(--fg)}
+.light .workspace .react-flow{--xy-background-color:#f3f6f4;--xy-handle-background-color:#38996e;--xy-handle-border-color:white}
+.light .workspace :is(.dock,.card,.panel){background:#fff;border-color:#c3d2ca;box-shadow:0 3px 12px #20382a10}
+.light .workspace .card.chosen{border-color:#499071;box-shadow:0 0 0 3px #49907122}
+.light .workspace :is(.cardText,.citation,.panel p,.blank,.counts){color:var(--hint)}
+.light .workspace .cardText::first-line,.light .workspace .blank h2{color:var(--fg)}
+.light .workspace :is(button:hover,.blank button){background:var(--chip);color:var(--accent)}
+.light .workspace .bar button:first-child,.light .workspace .citation b{color:var(--accent)}
+.light .workspace hr{background:var(--line)}
+.light .workspace .card textarea{color:var(--fg)}
+.place{display:flex}
+.app .place button:first-child{min-width:0;flex:1}
+.app .place button+button{width:auto}
+.places form{margin-top:12px}
+.places [role=status]{overflow-wrap:anywhere;color:var(--accent)}
+.meta button.equation,.base button{font:inherit;color:inherit;background:none;border:0;display:inline-flex;align-items:center;gap:7px;border-radius:6px;padding:7px 10px;cursor:pointer;white-space:nowrap}
+.meta button.equation{margin-left:auto;background:var(--chip);color:var(--accent);font-size:14px}
+.meta section{font-size:14px;color:var(--fg)}
+.meta .overlay{z-index:4000}
+
+.meta section textarea{width:100%;min-height:90px;border-radius:8px;border:1px solid var(--line);padding:12px;margin-bottom:10px;font:15px/1.5 monospace}
+.preview{padding:18px;text-align:center;overflow:auto;min-height:90px}
+.latex-source{display:none!important}
+.latex-result{cursor:text;color:var(--accent)}
+.latex-result:hover{background:var(--chip)}
+.latex-result:has(.katex-display){display:block;overflow:auto;max-width:100%}
+.katex-display{margin:.65em 0}
+.base{padding:24px 20px 90px;animation:reveal .18s var(--ease)}
+.base svg{height:16px;width:16px;flex:none;stroke-width:1.7}
+.base .tools,.base .settings,.base label,.base .prop{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.base .tools{border-bottom:1px solid var(--line);padding:0 0 13px;gap:3px}
+.base .tools>span,.base th,.base small{color:var(--hint);font-weight:400;font-size:13px}
+.spacer{flex:1}
+.base .tools button:first-child{font-size:15px;font-weight:600}
+.base .tools button:last-child{background:var(--ink);color:white;padding:8px 15px}
+.base button:hover,.base button[aria-expanded=true],.base button.on{color:var(--accent);background:var(--chip)}
+.base .settings{padding:12px 10px;gap:16px;background:var(--surface);border-bottom:1px solid var(--line);animation:reveal .16s var(--ease)}
+.base input,.base select{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px;accent-color:var(--ink)}
+.base input[type=search]{width:300px}
+.base input:not([type]){width:125px;border-color:transparent;background:transparent}
+.base input:not([type]):hover{border-color:var(--line)}
+.base input::placeholder{color:var(--hint);opacity:.75}
+.base button.reset{color:var(--accent);margin-left:auto}
+.base h3{font-size:15px;margin:24px 0 4px 8px}
+.base .tableWrap{overflow-x:auto}
+.base table{border-collapse:collapse;text-align:left;white-space:nowrap;width:100%}
+.base :is(td,th){padding:6px 10px;border-bottom:1px solid var(--line)}
+.base td{font-size:13.5px}
+.base th button{padding:5px 0}
+.base tbody tr:hover{background:var(--surface)}
+.base .itemLink{color:var(--accent);font-size:14px;font-weight:550;padding-left:0;max-width:290px;text-align:left}
+.itemLink span{overflow:hidden;text-overflow:ellipsis}
+.badge{padding:3px 10px;border-radius:6px;background:var(--chip);color:var(--accent);font-size:12px}
+.badge.kind-画布{background:#588ce11f;color:light-dark(#315b99,#abc8ff)}
+.badge.kind-Base{background:#b48cec26;color:light-dark(#725197,#cfb4ee)}
+.base .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(235px,1fr));gap:14px;margin-top:14px}
+.base .tiles>div{border-radius:10px;border:1px solid var(--line);padding:14px;overflow:hidden}
+.base .tiles .itemLink{max-width:100%}
+.base .prop{gap:10px;font-size:13px;min-height:32px}
+.base .prop small{width:58px;margin:0}
+.base input:focus,.base select:focus{outline:1px solid var(--accent)}
+.app aside>button,.app footer button{flex-shrink:0}
+.app article .meta>span{margin:0 4px}
+@media(max-height:720px){.brand{margin:12px 9px}.section{margin-top:8px;padding-top:6px}.app aside>button,.app footer button{height:32px}footer{padding-top:4px}}

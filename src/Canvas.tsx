@@ -4,10 +4,11 @@ import { FileText, ImagePlus, Maximize, Minus, Plus, Scan, SquarePen, Trash2, Wo
 import '@xyflow/react/dist/style.css'
 import { card, example, serialise, type Board, type Graph, type Card } from './graph'
 import { extractText, type Note } from './storage'
+import {MathText} from './math/Math'
 import './canvas.css'
 
 type Props={
-  initial:Board, save:(b:Board)=>void, notes:Note[], open:(n:Note)=>void,
+  theme:'light'|'dark',initial:Board, save:(b:Board)=>void, notes:Note[], open:(n:Note)=>void,
   actions:React.RefObject<{undo:()=>void,redo:()=>void}|null>
 }
 type Interaction={
@@ -38,7 +39,7 @@ function CardView({id,data,selected}:NodeProps<Card>){
       <textarea className="nodrag nowheel" aria-label="卡片文字" placeholder="写点什么…" autoFocus value={data.text}
         onBlur={()=>edit(null)} onChange={e=>change(id,e.target.value)}
         onKeyDown={e=>{e.stopPropagation();if(!e.nativeEvent.isComposing&&(e.key==='Escape'||(e.ctrlKey&&e.key==='Enter')))e.currentTarget.blur()}}/>:
-      <div className="cardText nowheel">{data.text||'双击编辑文字'}</div>}
+      <div className="cardText nowheel"><MathText text={data.text||'双击编辑文字'}/></div>}
   </div>
 }
 const nodeTypes={card:CardView}
@@ -48,7 +49,7 @@ function ZoomLevel(){
 }
 const duration=()=>matchMedia('(prefers-reduced-motion: reduce)').matches?0:240
 
-function Workspace({initial,save,notes,open,actions}:Props){
+function Workspace({theme,initial,save,notes,open,actions}:Props){
   const flow=useReactFlow<Card>()
   const [graph,setGraph]=useState<Graph>(()=>serialise(initial))
   const live=useRef(graph)
@@ -165,7 +166,7 @@ function Workspace({initial,save,notes,open,actions}:Props){
       writing.current=id
     }}}>
       <ReactFlow<Card> nodes={graph.nodes} edges={graph.edges} nodeTypes={nodeTypes}
-        defaultViewport={initial.viewport} minZoom={.08} maxZoom={4} colorMode="dark"
+        defaultViewport={initial.viewport} minZoom={.08} maxZoom={4} colorMode={theme}
         connectionMode={ConnectionMode.Loose} defaultEdgeOptions={edgesStyle}
         deleteKeyCode={null} zoomOnDoubleClick={false}
         onDoubleClick={e=>{if((e.target as HTMLElement).classList.contains('react-flow__pane'))add(card('',0,0),{x:e.clientX,y:e.clientY})}}
@@ -189,7 +190,7 @@ function Workspace({initial,save,notes,open,actions}:Props){
           const edges=addEdge(c,g.edges)
           if(edges.length>g.edges.length)commit({...g,edges})
         }}>
-        <Background gap={24} size={1.2} color="#444c4a"/>
+        <Background gap={24} size={1.2} color={theme==='dark'?'#444c4a':'#b8c9c0'}/>
       </ReactFlow>
     </Context.Provider>
     {!graph.nodes.length&&<div className="blank">

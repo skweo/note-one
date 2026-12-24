@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState, lazy, Suspense } from 'react'
-import { Workflow } from 'lucide-react'
+import { Workflow,Table2,Sun,Moon,FolderSymlink } from 'lucide-react'
+import {Base} from './base/Base'
+import {defaults,titleOf} from './base/model'
+import {Folders} from './Folders'
+import {useMath,FormulaButton} from './math/Math'
 import { useFolding } from './folding'
 const Canvas=lazy(()=>import('./Canvas'))
 import { createRoot } from 'react-dom/client'
@@ -13,11 +17,12 @@ import { createNote, download, extractText, loadNotes, parseBackup, save, saveBa
 import { Landscape } from './Landscape'
 import './style.css'
 import './motion.css'
+import './theme.css'
 
 const root=createRoot(document.getElementById('root')!)
-const titleOf=(n:Note)=>n.title.trim()||(n.board?'未命名画布':'无标题笔记')
+type Theme='light'|'dark'
 const time=(n:Note)=>new Date(n.updated).toLocaleString('zh-CN',{month:'long',day:'numeric',hour:'2-digit',minute:'2-digit'})
-type Modal='搜索笔记'|'我的收藏'|'回收站'|'新建笔记本'|'移动到笔记本'|'备份与导入'|null
+type Modal='搜索笔记'|'我的收藏'|'回收站'|'新建笔记本'|'移动到笔记本'|'备份与导入'|'本地文件夹'|null
 
 async function uploadFile(file:File):Promise<string>{
   return new Promise((resolve,reject)=>{
@@ -28,8 +33,9 @@ async function uploadFile(file:File):Promise<string>{
   })
 }
 
-function Sheet({note,patch,api,focusTitle}:{note:Note,patch:(p:Partial<Note>)=>void,api:React.RefObject<BlockNoteEditor|null>,focusTitle:boolean}){
+function Sheet({note,patch,api,focusTitle,theme}:{theme:Theme,note:Note,patch:(p:Partial<Note>)=>void,api:React.RefObject<BlockNoteEditor|null>,focusTitle:boolean}){
   const editor=useCreateBlockNote({initialContent:note.body,dictionary:zh,uploadFile})
+  useMath(editor)
   useFolding(editor,note.folded||[],folded=>patch({folded,body:editor.document}))
   useEffect(()=>{
     api.current=editor
@@ -46,12 +52,13 @@ function Sheet({note,patch,api,focusTitle}:{note:Note,patch:(p:Partial<Note>)=>v
           editor.focus()
         }
       }}/>
-    <div className="meta"><Clock3 size={15}/>最后编辑于 {time(note)}<span>·</span><BookOpen size={15}/>{note.folder}</div>
-    <BlockNoteView editor={editor} theme="light" onChange={()=>patch({body:editor.document})}/>
+    <div className="meta"><Clock3 size={15}/>最后编辑于 {time(note)}<span>·</span><BookOpen size={15}/>{note.folder}<FormulaButton editor={editor}/></div>
+    <BlockNoteView editor={editor} theme={theme} onChange={()=>patch({body:editor.document})}/>
   </article>
 }
 
 function App({initial}:{initial:Note[]}){
+  const [theme,setTheme]=useState<Theme>(()=>localStorage.getItem('theme')==='dark'||(!localStorage.getItem('theme')&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light')
   const [notes,setNotes]=useState(initial)
   const live=useRef(initial)
   const [id,setId]=useState(()=>initial.find(n=>!n.trash&&n.id===localStorage.getItem('current'))?.id||initial.find(n=>!n.trash)?.id)
@@ -108,8 +115,9 @@ function App({initial}:{initial:Note[]}){
     const latest=live.current.find(n=>n.id===id)
     if(latest)storeNote({...latest,...p,updated:Date.now()})
   }
-  function add(folder=current?.folder||'我的笔记',board=false){
+  function add(folder=current?.folder||'我的笔记',board=false,base=false){
     const n=createNote(folder)
+    if(base)n.base={...defaults}
     if(board)n.board={nodes:[],edges:[]}
     storeNote(n)
     select(n)
@@ -165,14 +173,15 @@ function App({initial}:{initial:Note[]}){
   })
 
   const results=modal==='回收站'?notes.filter(n=>n.trash):modal==='我的收藏'?active.filter(n=>n.favorite):
-    modal==='搜索笔记'?active.filter(n=>!query||[n.title,n.folder,extractText(n.body),n.board?.nodes.map(c=>c.data.text).join(' ')].join(' ').toLowerCase().includes(query.trim().toLowerCase())):[]
+    modal==='搜索笔记'?active.filter(n=>!query||[n.title,n.folder,n.tags,extractText(n.body),n.board?.nodes.map(c=>c.data.text).join(' ')].join(' ').toLowerCase().includes(query.trim().toLowerCase())):[]
   const searchDialog=modal==='搜索笔记'
   const folderDialog=modal==='移动到笔记本'||modal==='新建笔记本'
-  return <div className={'app'+(current?.board?' drawing':'')+(hidden?' compact':'')}>
+  return <div className={'app '+theme+(current?.board?' drawing':'')+(hidden?' compact':'')}>
     <div className="sidebar" inert={hidden}><aside>
       <div className="brand"><img width="32" src="/mark.svg"/>Note One</div>
       <button className="new" onClick={()=>add()}><Plus/>新建笔记<kbd>Ctrl Alt N</kbd></button>
       <button onClick={()=>add(undefined,true)}><Workflow/>新建画布</button>
+      <button onClick={()=>add(undefined,false,true)}><Table2/>新建 Base</button>
       <button onClick={()=>show('搜索笔记')}><Search/>搜索笔记<kbd>Ctrl K</kbd></button>
       <button onClick={()=>show('我的收藏')}><Star/>我的收藏<small>{active.filter(n=>n.favorite).length}</small></button>
       <div className="section">笔记本<button title="新建笔记本" onClick={()=>show('新建笔记本')}><Plus/></button></div>
@@ -187,10 +196,11 @@ function App({initial}:{initial:Note[]}){
             <button title={'在“'+folder+'”中新建笔记'} onClick={()=>add(folder)}><Plus/></button>
           </div>
           <div className="folderList" inert={!open}><div>{list.map(n=><button key={n.id} className={'doc '+(n.id===id?'active':'')} onClick={()=>select(n)}>
-            {n.board?<Workflow/>:<FileText/>}<span>{titleOf(n)}</span>{n.board&&<small>画布</small>}</button>)}</div></div>
+            {n.base?<Table2/>:n.board?<Workflow/>:<FileText/>}<span>{titleOf(n)}</span>{n.board&&<small>画布</small>}</button>)}</div></div>
         </div>
       })}</nav>
       <footer>
+        <button onClick={()=>show('本地文件夹')}><FolderSymlink/>本地文件夹</button>
         <button onClick={()=>show('回收站')}><Trash2/>回收站</button>
         <button onClick={()=>show('备份与导入')}><Database/>备份与导入</button>
       </footer>
@@ -198,20 +208,25 @@ function App({initial}:{initial:Note[]}){
     <main>
       <header>
         <button title="切换侧栏" onClick={()=>setHidden(!hidden)}>{hidden?<ArrowLeft/>:<PanelLeft/>}</button>
-        <i/><div className="crumb">{current&&<><span>{current.folder}</span><ChevronRight/>{current.board?
-          <input key={id} className="boardTitle" aria-label="画布标题" placeholder="未命名画布" autoFocus={newId.current===id} value={current.title} onChange={e=>patch({title:e.target.value})} onKeyDown={e=>{if(e.key==='Enter'&&!e.nativeEvent.isComposing)e.currentTarget.blur()}}/>:<strong>{titleOf(current)}</strong>}</>}</div>
+        <i/><div className="crumb">{current&&<><span>{current.folder}</span><ChevronRight/>{current.board||current.base?
+          <input key={id} className="boardTitle" aria-label={current.base?'Base 标题':'画布标题'} placeholder={current.base?'未命名 Base':'未命名画布'} autoFocus={newId.current===id} value={current.title} onChange={e=>patch({title:e.target.value})} onKeyDown={e=>{if(e.key==='Enter'&&!e.nativeEvent.isComposing)e.currentTarget.blur()}}/>:<strong>{titleOf(current)}</strong>}</>}</div>
         {failed?<button className="error" onClick={()=>show('备份与导入')}>保存失败，请导出备份</button>:current&&<small>{saving?'保存中…':<><Check/>已保存到本机</>}</small>}
+        <button title={theme==='dark'?'切换到亮色':'切换到暗色'} onClick={()=>{
+          const next=theme==='light'?'dark':'light'
+          localStorage.setItem('theme',next)
+          setTheme(next)
+        }}>{theme==='dark'?<Sun/>:<Moon/>}</button>
         {current&&<>
-          <button title={current.board?'撤销画布操作':'撤销正文编辑 (Ctrl Z)'} onClick={()=>(current.board?boardActions:api).current?.undo()}><Undo2/></button>
-          <button title={current.board?'重做画布操作':'重做正文编辑 (Ctrl Y)'} onClick={()=>(current.board?boardActions:api).current?.redo()}><Redo2/></button>
+          {!current.base&&<><button title={current.board?'撤销画布操作':'撤销正文编辑 (Ctrl Z)'} onClick={()=>(current.board?boardActions:api).current?.undo()}><Undo2/></button>
+          <button title={current.board?'重做画布操作':'重做正文编辑 (Ctrl Y)'} onClick={()=>(current.board?boardActions:api).current?.redo()}><Redo2/></button></>}
           <i/><button title={current.favorite?'取消收藏':'收藏'} onClick={()=>patch({favorite:!current.favorite})}>
             <Star className={current.favorite?'star':''}/></button>
           <div className="popup" ref={popup}>
             <button title="更多操作" onClick={()=>setMenu(!menu)}><Ellipsis/></button>
             {menu&&<div className="menu">
-              {!current.board&&<button onClick={()=>{patch({cover:!current.cover});setMenu(false)}}><Picture/>{current.cover?'移除封面':'添加山水封面'}</button>}
+              {!current.board&&!current.base&&<button onClick={()=>{patch({cover:!current.cover});setMenu(false)}}><Picture/>{current.cover?'移除封面':'添加山水封面'}</button>}
               <button onClick={()=>show('移动到笔记本')}><FolderInput/>移动到笔记本</button>
-              {current.board?<button onClick={()=>{
+              {current.base?<button onClick={()=>show('备份与导入')}><Download/>备份全部数据</button>:current.board?<button onClick={()=>{
                 const links=new Set(current.board?.nodes.map(n=>n.data.noteId))
                 download(titleOf(current)+'.json',JSON.stringify({format:'note-one/1',notes:[current,...active.filter(n=>links.has(n.id))]}))
                 setMenu(false)
@@ -225,16 +240,16 @@ function App({initial}:{initial:Note[]}){
         </>}
       </header>
       <div className="scroll" key={id}>
-        {current?.board?<Suspense fallback={<div className="empty">正在打开画布…</div>}>
-          <Canvas initial={current.board} save={board=>patch({board})} actions={boardActions} notes={active.filter(n=>!n.board)} open={select}/>
-        </Suspense>:current?<Sheet note={current} patch={patch} api={api} focusTitle={newId.current===id}/>:
+        {current?.base?<Base config={current.base} notes={active} save={base=>patch({base})} update={storeNote} open={select} create={add}/>:current?.board?<Suspense fallback={<div className="empty">正在打开画布…</div>}>
+          <Canvas theme={theme} initial={current.board} save={board=>patch({board})} actions={boardActions} notes={active.filter(n=>!n.board&&!n.base)} open={select}/>
+        </Suspense>:current?<Sheet theme={theme} note={current} patch={patch} api={api} focusTitle={newId.current===id}/>:
           <div className="empty"><BookOpen/><p>还没有笔记</p><button className="new" onClick={()=>add()}>写第一篇笔记</button></div>}
       </div>
     </main>
     {modal&&<div className="overlay" onMouseDown={e=>{if(e.target===e.currentTarget)show(null)}}>
       <section role="dialog" aria-modal="true" aria-label={modal}>
         <div className="modalHead">{modal}<button title="关闭" onClick={()=>show(null)}><X/></button></div>
-        {modal==='备份与导入'?<>
+        {modal==='本地文件夹'?<Folders notes={notes}/>:modal==='备份与导入'?<>
           <p>笔记存放在当前浏览器。清理网站数据或更换电脑前，请先导出备份。备份包含全部笔记和回收站内容。</p>
           <button className="new" onClick={()=>{download('Note-One-'+Date.now()+'.json',JSON.stringify({format:'note-one/1',notes:live.current}));show(null)}}><Download/>导出全部笔记 (.json)</button>
           <button onClick={()=>file.current?.click()}><Upload/>导入备份为副本</button>
@@ -256,7 +271,7 @@ function App({initial}:{initial:Note[]}){
           {results.map(n=><button key={n.id} onClick={()=>{
             if(n.trash)storeNote({...n,trash:false})
             select(n)
-          }}>{n.board?<Workflow/>:<FileText/>}<span>{titleOf(n)}</span><small>{n.folder}</small>{n.trash&&<><ArchiveRestore/>恢复</>}</button>)}
+          }}>{n.base?<Table2/>:n.board?<Workflow/>:<FileText/>}<span>{titleOf(n)}</span><small>{n.folder}</small>{n.trash&&<><ArchiveRestore/>恢复</>}</button>)}
           {!results.length&&!folderDialog&&<p>{searchDialog?'没有匹配的笔记':modal==='回收站'?'回收站是空的':'点击笔记右上角的星标即可收藏'}</p>}
         </>}
       </section>
