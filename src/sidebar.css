@@ -9,3 +9,21 @@
 .app.resizing-side .sidebar{transition:none}
 .app.resizing-side,.app.resizing-side *{cursor:col-resize!important;user-select:none!important}
 .resizing-side .side-resize::before{background:var(--accent)}
+
+/* Keep actions outside the page button so they never open the page. */
+.doc-row{display:flex;align-items:center;position:relative;border-radius:8px;min-width:0}
+.app .doc-row .doc{flex:1;min-width:0;width:100%;padding-right:9px}
+.app .doc-row.pinned .doc{padding-right:61px}
+.app .doc-row:is(:hover,:focus-within,.current) .doc{padding-right:61px}
+.app .doc-row:is(:hover,:focus-within,.current) .doc small{display:none}
+.app .doc-row:not(.current):is(:hover,:focus-within) .doc{background:var(--hover)}
+.doc-actions{position:absolute;right:4px;display:flex;align-items:center;gap:1px}
+.app .doc-actions button{width:26px;height:26px;padding:0;justify-content:center;opacity:0;pointer-events:none;color:var(--muted);border-radius:6px}
+.app .doc-actions button svg{width:15px;height:15px;stroke-width:1.65}
+.app .doc-row:is(:hover,:focus-within,.current) .doc-actions button,
+.app .doc-row.pinned .doc-actions button:first-child{opacity:1;pointer-events:auto}
+.app .doc-row:not(:hover,:focus-within,.current) .doc-actions{pointer-events:none}
+.app .doc-actions button[aria-pressed=true]{color:var(--accent)}
+.app .doc-actions button[aria-pressed=true] svg{fill:currentColor}
+.app .doc-actions button:hover{background:color-mix(in srgb,var(--fg) 9%,transparent);color:var(--fg)}
+.app .doc-actions button:last-child:hover{background:#d448391a;color:light-dark(#b5382d,#ff9285)}

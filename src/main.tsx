@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, lazy, Suspense } from 'react'
-import { Workflow,Table2,Sun,Moon,FolderSymlink,Settings } from 'lucide-react'
+import { Workflow,Table2,Sun,Moon,FolderSymlink,Settings,Pin } from 'lucide-react'
 import {PreferencesDialog,usePreferences} from './Preferences'
 import {ImportCSV} from './ImportCSV'
 import {Base} from './base/Base'
@@ -141,9 +141,15 @@ function App({initial}:{initial:Note[]}){
     select(n)
     newId.current=n.id
   }
-  function trash(){
-    patch({trash:true})
-    select(active.find(n=>n.id!==id))
+  function togglePin(noteId:string){
+    const note=live.current.find(n=>n.id===noteId&&!n.trash)
+    if(note)storeNote({...note,pinnedAt:note.pinnedAt?undefined:Date.now()})
+  }
+  function trash(noteId:string){
+    const note=live.current.find(n=>n.id===noteId&&!n.trash)
+    if(!note)return
+    storeNote({...note,trash:true,updated:Date.now()})
+    if(noteId===id)select(active.find(n=>n.id!==noteId))
     notify('已移入回收站，可随时恢复')
   }
   function move(folder:string){
@@ -212,7 +218,7 @@ function App({initial}:{initial:Note[]}){
       <div className="section">笔记本<button title="新建笔记本" onClick={()=>show('新建笔记本')}><Plus/></button></div>
       <nav>{folders.map((folder,i)=>{
         const open=expanded.includes(folder)
-        const list=active.filter(n=>n.folder===folder)
+        const list=active.filter(n=>n.folder===folder).sort((a,b)=>(b.pinnedAt??0)-(a.pinnedAt??0))
         return <div key={folder} className={'group tone'+i%4}>
           <div className="folder">
             <button aria-expanded={open} onClick={()=>setExpanded(open?expanded.filter(f=>f!==folder):[...expanded,folder])}>
@@ -220,8 +226,21 @@ function App({initial}:{initial:Note[]}){
             </button>
             <button title={'在“'+folder+'”中新建笔记'} onClick={()=>add(folder)}><Plus/></button>
           </div>
-          <div className="folderList" inert={!open}><div>{list.map(n=><button key={n.id} className={'doc '+(n.id===id?'active':'')} onClick={()=>select(n)}>
-            {n.base?<Table2/>:n.board?<Workflow/>:<FileText/>}<span>{titleOf(n)}</span>{n.board&&<small>画布</small>}</button>)}</div></div>
+          <div className="folderList" inert={!open}><div>{list.map(n=>{
+            const title=titleOf(n)
+            const pin=n.pinnedAt?'取消置顶':'置顶'
+            return <div key={n.id} className={'doc-row'+(n.id===id?' current':'')+(n.pinnedAt?' pinned':'')}>
+              <button className={'doc '+(n.id===id?'active':'')} title={title} aria-current={n.id===id?'page':undefined} onClick={()=>select(n)}>
+                {n.base?<Table2/>:n.board?<Workflow/>:<FileText/>}<span>{title}</span>{n.board&&<small>画布</small>}
+              </button>
+              <div className="doc-actions">
+                <button title={pin} aria-label={pin+'「'+title+'」'} aria-pressed={!!n.pinnedAt}
+                  onClick={()=>togglePin(n.id)}><Pin/></button>
+                <button title="删除（移入回收站）" aria-label={'删除「'+title+'」'}
+                  onClick={()=>trash(n.id)}><Trash2/></button>
+              </div>
+            </div>
+          })}</div></div>
         </div>
       })}</nav>
       <footer>
@@ -260,7 +279,7 @@ function App({initial}:{initial:Note[]}){
                 download(titleOf(current)+'.md','# '+titleOf(current)+'\n\n'+api.current?.blocksToMarkdownLossy())
                 setMenu(false)
               }}><Download/>导出 Markdown</button>}
-              <button className="error" onClick={trash}><Trash2/>移入回收站</button>
+              <button className="error" onClick={()=>trash(current.id)}><Trash2/>移入回收站</button>
             </div>}
           </div>
         </>}

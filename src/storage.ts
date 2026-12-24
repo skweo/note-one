@@ -11,6 +11,7 @@ export type Note = {
   title: string
   updated: number
   favorite: boolean
+  pinnedAt?:number
   trash: boolean
   cover: boolean
   body: PartialBlock[]
@@ -89,6 +90,7 @@ export function parseBackup(json:string):Note[]{
     if(typeof n?.title!=='string'||typeof n.folder!=='string'||!Array.isArray(n.body)||!n.body.length
       ||!n.body.every(b=>b && typeof b.type==='string')||!Number.isFinite(n.updated)) throw Error()
     if(typeof n.id!=='string'||ids.size!==backup.notes.length)throw Error()
+    if(n.pinnedAt!==undefined&&(!Number.isSafeInteger(n.pinnedAt)||n.pinnedAt<0))throw Error()
     if(n.tags!==undefined&&typeof n.tags!=='string')throw Error()
     if(n.base&&(n.board||!validBase(n.base)))throw Error()
     return {...n,id:ids.get(n.id)!,folded:Array.isArray(n.folded)?n.folded:[],board:n.board?readBoard(n.board,ids):undefined}
