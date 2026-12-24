@@ -42,7 +42,9 @@
 .latex-source{display:none!important}
 .latex-result{cursor:text;color:var(--accent)}
 .latex-result:hover{background:var(--chip)}
-.latex-result:has(.katex-display){display:block;overflow:auto;max-width:100%}
+.latex-result:has(.katex-display){display:block;overflow:auto;width:100%;text-align:center}
+article .bn-inline-content:has(> .latex-result .katex-display){width:100%}
+article .latex-result .katex-display>.katex{text-align:center}
 .katex-display{margin:.65em 0}
 .base{padding:24px 20px 90px;animation:reveal .18s var(--ease)}
 .base svg{height:16px;width:16px;flex:none;stroke-width:1.7}
@@ -50,7 +52,6 @@
 .base .tools{border-bottom:1px solid var(--line);padding:0 0 13px;gap:3px}
 .base .tools>span,.base th,.base small{color:var(--hint);font-weight:400;font-size:13px}
 .spacer{flex:1}
-.base .tools button:first-child{font-size:15px;font-weight:600}
 .base .tools button:last-child{background:var(--ink);color:white;padding:8px 15px}
 .base button:hover,.base button[aria-expanded=true],.base button.on{color:var(--accent);background:var(--chip)}
 .base .settings{padding:12px 10px;gap:16px;background:var(--surface);border-bottom:1px solid var(--line);animation:reveal .16s var(--ease)}

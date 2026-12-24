@@ -1,8 +1,8 @@
 import {FormattingToolbar, getFormattingToolbarItems, useBlockNoteEditor, useComponentsContext, useEditorState} from '@blocknote/react'
 import {TextSelection} from '@tiptap/pm/state'
-import {closeHistory} from '@tiptap/pm/history'
+import {insertMath} from '../math/insert'
 import type {EditorState} from '@tiptap/pm/state'
-import {Minus,Sigma} from 'lucide-react'
+import {Minus,Sigma,SquareSigma,CodeXml} from 'lucide-react'
 import type {BlockNoteEditor} from '@blocknote/core'
 import {selectionFormula,tokens} from '../math/latex'
 
@@ -23,30 +23,35 @@ function conversion({selection}:EditorState){
   return {start,end:start+converted.length,source:converted.source}
 }
 
-function SelectedFormula(){
+function SelectedFormula({display=false}:{display?:boolean}){
   const editor=useBlockNoteEditor()
   const Components=useComponentsContext()!
   const enabled=useEditorState({editor,selector:({editor})=>!!conversion(editor.prosemirrorState)})
-  const label='转为行内公式'
+  const label=display?'转为段落公式':'转为行内公式'
   return <Components.FormattingToolbar.Button className="bn-toolbar-button" label={label}
     mainTooltip={label} secondaryTooltip={enabled?'LaTeX':'请选择同一段内的有效 LaTeX 文本'}
-    icon={<Sigma size={18}/>} isDisabled={!enabled} onClick={()=>{
+    icon={display?<SquareSigma size={18}/>:<Sigma size={18}/>} isDisabled={!enabled} onClick={()=>{
       const view=editor.prosemirrorView
       const current=conversion(view.state)
       if(!current)return
       const {start,end,source}=current
-      const tr=closeHistory(view.state.tr).replaceWith(start,end,view.state.schema.text(source))
-      tr.setSelection(TextSelection.create(tr.doc,start+source.length))
-      view.dispatch(tr.scrollIntoView())
-      view.dispatch(closeHistory(view.state.tr))
-      view.focus()
+      insertMath(editor,display?'$'+source+'$':source,display,start,end)
     }}/>
+}
+
+function InlineCode(){
+  const editor=useBlockNoteEditor()
+  const Components=useComponentsContext()!
+  const active=useEditorState({editor,selector:({editor})=>!!editor.getActiveStyles().code})
+  return <Components.FormattingToolbar.Button className="bn-toolbar-button" label="行内代码" mainTooltip="行内代码"
+    secondaryTooltip="Ctrl+E" icon={<CodeXml size={18}/>} isSelected={active}
+    onClick={()=>{editor.toggleStyles({code:true});editor.focus()}}/>
 }
 
 export function SelectionToolbar(){
   const items=getFormattingToolbarItems()
   const code=items.findIndex(item=>item.key==='codeStyleButton')
-  items.splice(code<0?items.length:code+1,0,<SelectedFormula key="formula"/>)
+  items.splice(code<0?items.length:code,code<0?0:1,<InlineCode key="code"/>,<SelectedFormula key="formula"/>,<SelectedFormula key="display" display/>)
   return <FormattingToolbar>{items}</FormattingToolbar>
 }
 

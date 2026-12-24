@@ -1,8 +1,9 @@
 import type { Note } from '../storage'
 export const columns=['类型','笔记本','修改时间','收藏','标签'] as const
 export type Column=typeof columns[number]
-export type BaseConfig={
-  mode:'表格'|'卡片'
+export type BaseConfig=Options & {views?:View[],active?:string}
+type Options={
+  mode:Layout|'卡片'
   sort:'名称'|Column
   reverse:boolean
   group:'无'|'笔记本'|'类型'|'收藏'
@@ -13,6 +14,50 @@ export type BaseConfig={
   visible:Column[]
 }
 export const defaults:BaseConfig={mode:'表格',sort:'名称',reverse:false,group:'无',kind:'',folder:'',favorite:false,search:'',visible:[...columns]}
+export const layouts=['表格','看板','列表','画廊','日历','时间轴','图表','动态','地图','管理面板'] as const
+export type Layout=typeof layouts[number]
+export type View=Options & {
+  id:string
+  name:string
+  icons:boolean
+  editable:boolean
+  opening:'整页'|'侧边预览'|'居中预览'
+  source:'全部内容'|'仅页面'|'仅附件'
+  lanes:string[]
+}
+
+
+export function makeView(config:BaseConfig=defaults,id:string=crypto.randomUUID()):View{
+  const {views,active,...settings}=config
+  return {...settings,id,name:config.mode==='卡片'?'画廊':config.mode,icons:true,editable:false,opening:'整页',source:'全部内容',lanes:[]}
+}
+
+export function viewsOf(config:BaseConfig):View[]{
+  return config.views?.length?config.views:[makeView(config,'original')]
+}
+
+export function saveViews(views:View[],active:string):BaseConfig{
+  const current=views.find(v=>v.id===active)??views[0]
+  const {mode,sort,reverse,group,kind,folder,favorite,search,visible}=current
+  return {mode,sort,reverse,group,kind,folder,favorite,search,visible,views,active:current.id}
+}
+
+function validOptions(v:BaseConfig){
+  return !!v&&Array.isArray(v.visible)&&v.visible.every(c=>columns.includes(c))&&
+    (Object.keys(defaults) as (keyof BaseConfig)[]).every(k=>typeof defaults[k]===typeof v[k])&&
+    (v.mode==='卡片'||layouts.includes(v.mode))&&['无','笔记本','类型','收藏'].includes(v.group)&&['名称',...columns].includes(v.sort)
+}
+export function validBase(c:BaseConfig){
+  if(!validOptions(c))return false
+  const list=c.views
+  if(list===undefined)return c.active===undefined
+  return Array.isArray(list)&&list.length>0&&list.every(v=>validOptions(v)&&typeof v.id==='string'&&!!v.id&&
+    typeof v.name==='string'&&typeof v.icons==='boolean'&&typeof v.editable==='boolean'&&
+    ['整页','侧边预览','居中预览'].includes(v.opening)&&['全部内容','仅页面','仅附件'].includes(v.source)&&
+    Array.isArray(v.lanes)&&v.lanes.every((s:unknown)=>typeof s==='string'))&&
+    new Set(list.map(v=>v.id)).size===list.length&&list.some(v=>v.id===c.active)
+}
+
 export const kindOf=(n:Note)=>n.base?'Base':n.board?'画布':'笔记'
 export const titleOf=(n:Note)=>n.title.trim()||(n.board?'未命名画布':n.base?'未命名 Base':'无标题笔记')
 export type Entry={id:string,name:string,note:Note,kind:string,attachment:boolean}
@@ -46,9 +91,9 @@ export function value(r:Entry,key:Column|'名称'){
     default:return r.name
   }
 }
-export function project(rows:Entry[],config:BaseConfig){
+export function project(rows:Entry[],config:Options & Partial<Pick<View,'source'>>){
   const q=config.search.trim().toLowerCase()
-  const result=rows.filter(r=>(!config.kind||config.kind===r.kind)&&(!config.folder||config.folder===r.note.folder)&&
+  const result=rows.filter(r=>(config.source!=='仅页面'||!r.attachment)&&(config.source!=='仅附件'||r.attachment)&&(!config.kind||config.kind===r.kind)&&(!config.folder||config.folder===r.note.folder)&&
     (!config.favorite||r.note.favorite)&&[r.name,r.note.folder,r.note.tags,r.kind].join(' ').toLowerCase().includes(q))
   const collator=new Intl.Collator('zh-CN',{numeric:true})
   result.sort((a,b)=>{

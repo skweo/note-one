@@ -12,6 +12,7 @@ import { createRoot } from 'react-dom/client'
 import { BlockNoteView } from '@blocknote/mantine'
 import { FormattingToolbarController, useCreateBlockNote } from '@blocknote/react'
 import {schema,highlight} from './editor/code'
+import {BlockSelection} from './editor/BlockSelection'
 import {DividerButton,SelectionToolbar} from './editor/Tools'
 import { zh } from '@blocknote/core/locales'
 import type { BlockNoteEditor } from '@blocknote/core'
@@ -25,6 +26,7 @@ import './theme.css'
 import {EmojiMenu} from './editor/Emoji'
 import './editor/editor.css'
 import './preferences.css'
+import './base/views.css'
 
 const root=createRoot(document.getElementById('root')!)
 type Theme='light'|'dark'
@@ -66,6 +68,7 @@ function Sheet({note,patch,api,focusTitle,theme}:{theme:Theme,note:Note,patch:(p
       <EmojiMenu/>
       <FormattingToolbarController formattingToolbar={SelectionToolbar}/>
     </BlockNoteView>
+    <BlockSelection editor={editor}/>
   </article>
 }
 
@@ -128,8 +131,9 @@ function App({initial}:{initial:Note[]}){
     const latest=live.current.find(n=>n.id===id)
     if(latest)storeNote({...latest,...p,updated:Date.now()})
   }
-  function add(folder=current?.folder||'我的笔记',board=false,base=false){
+  function add(folder=current?.folder||'我的笔记',board=false,base=false,favorite=false){
     const n=createNote(folder)
+    n.favorite=favorite
     if(base)n.base={...defaults}
     if(board)n.board={nodes:[],edges:[]}
     storeNote(n)

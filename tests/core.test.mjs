@@ -5,7 +5,7 @@ import {once} from 'node:events'
 import {mkdtemp, readFile, rm} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
-import {defaults,indexEntries,project} from '../src/base/model.ts'
+import {defaults,indexEntries,project,viewsOf,validBase,makeView,saveViews} from '../src/base/model.ts'
 import {tokens,formula,selectionFormula} from '../src/math/latex.ts'
 import {localAPI} from '../server/local.cjs'
 import {parseCSV,decodeCSV,csvBody} from '../src/csv.ts'
@@ -71,4 +71,22 @@ test('local service opens the chosen directory and keeps backup files distinct',
   picked=''
   assert.deepEqual(await (await post('open',{kind:'pick'})).json(),{cancelled:true})
   assert.equal(opened.length,2)
+})
+
+test('Base preserves legacy filters and independent views through a JSON round trip',()=>{
+  const old={...defaults,mode:'卡片',search:'课程',visible:['标签']}
+  assert.ok(validBase(old))
+  const [first]=viewsOf(old)
+  const second={...makeView(),mode:'看板',source:'仅附件',lanes:['待整理']}
+  const c=JSON.parse(JSON.stringify(saveViews([first,second],second.id)))
+  assert.ok(validBase(c))
+  assert.equal(c.active,second.id)
+  assert.deepEqual(viewsOf(c)[0].visible,['标签'])
+  assert.equal(saveViews(viewsOf(c),first.id).search,'课程')
+  const rows=indexEntries([{title:'课程',id:'a',body:[{type:'file',props:{url:'file'}}]}])
+  assert.equal(project(rows,second).count,1)
+  assert.equal(project(rows,second).groups.get('')[0].kind,'附件')
+  assert.equal(validBase({...c,active:'missing'}),false)
+  assert.equal(validBase({...c,views:[second,second]}),false)
+  assert.equal(validBase({...c,views:[{...second,lanes:[1]}]}),false)
 })
