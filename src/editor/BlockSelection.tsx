@@ -59,6 +59,27 @@ export function BlockSelection({editor}:{editor:BlockNoteEditor}){
       })
       return visible
     }
+    function nestedRows(){
+      return [...view.dom.querySelectorAll<HTMLElement>('[data-node-type="blockContainer"][data-id]')]
+        .filter(el=>el.getClientRects().length&&!el.closest('.fold-hidden'))
+        .map(el=>({el,id:el.getAttribute('data-id')!}))
+    }
+    function siblings(id:string){
+      const parent=editor.getParentBlock(id)?.id
+      return nestedRows().filter(row=>editor.getParentBlock(row.id)?.id===parent)
+    }
+    function moveNested(sourceId:string,targetId:string,placement:'before'|'after'){
+      if(sourceId===targetId)return
+      const source=editor.getBlock(sourceId)
+      const target=editor.getBlock(targetId)
+      if(!source||!target)return
+      if(editor.getParentBlock(sourceId)?.id!==editor.getParentBlock(targetId)?.id)return
+      editor.transact(()=>{
+        editor.removeBlocks([sourceId])
+        editor.insertBlocks([source],targetId,placement)
+      })
+      editor.setTextCursorPosition(sourceId,'start')
+    }
     function move(target:number){
       const list=rows()
       const ids=new Set(selected())
@@ -116,7 +137,7 @@ export function BlockSelection({editor}:{editor:BlockNoteEditor}){
       e.clipboardData.setData('text/html',editor.blocksToFullHTML(items))
       if(e.type==='cut')action.current('delete')
     }
-    let drag:{x:number,y:number,moving:boolean,target:number}|undefined
+    let drag:{x:number,y:number,moving:boolean,target:number,sourceId?:string,targetId?:string,placement?:'before'|'after'}|undefined
     let x=0,y=0,frame=0
     let desktopDragging=false
     function stop(){
@@ -138,9 +159,28 @@ export function BlockSelection({editor}:{editor:BlockNoteEditor}){
       const list=rows()
       const area=view.dom.getBoundingClientRect()
       if(drag.moving){
-        const index=list.findIndex(r=>{const b=r.el.getBoundingClientRect();return y<b.top+b.height/2})
-        drag.target=index<0?list.length:index
-        const line=list[index]?.el.getBoundingClientRect().top??list.at(-1)?.el.getBoundingClientRect().bottom??area.bottom
+        let line:number|undefined
+        const sourceId=drag.sourceId
+        if(sourceId){
+          const nested=siblings(sourceId).filter(row=>row.id!==sourceId)
+          const index=nested.findIndex(r=>{const b=r.el.getBoundingClientRect();return y<b.top+b.height/2})
+          if(index<0&&nested.length){
+            drag.targetId=nested.at(-1)!.id
+            drag.placement='after'
+          }else if(index>=0){
+            drag.targetId=nested[index].id
+            drag.placement='before'
+          }else{
+            drag.targetId=undefined
+            drag.placement=undefined
+          }
+          line=index>=0?nested[index]?.el.getBoundingClientRect().top:nested.at(-1)?.el.getBoundingClientRect().bottom
+        }else{
+          const index=list.findIndex(r=>{const b=r.el.getBoundingClientRect();return y<b.top+b.height/2})
+          drag.target=index<0?list.length:index
+          line=list[index]?.el.getBoundingClientRect().top??list.at(-1)?.el.getBoundingClientRect().bottom
+        }
+        line??=area.bottom
         rect.style.cssText='left:'+area.left+'px;top:'+line+'px;width:'+area.width+'px;height:3px;background:#5499ee'
       }else{
         const left=Math.min(x,drag.x),right=Math.max(x,drag.x)
@@ -191,7 +231,7 @@ export function BlockSelection({editor}:{editor:BlockNoteEditor}){
       window.getSelection()?.removeAllRanges()
       x=e.clientX
       y=e.clientY
-      drag={x,y:y+scroller.scrollTop,moving,target:-1}
+      drag={x,y:y+scroller.scrollTop,moving,target:-1,sourceId:handleDrag?handleId:undefined}
     }
     function pointer(e:PointerEvent){
       if(!drag)return
@@ -212,10 +252,16 @@ export function BlockSelection({editor}:{editor:BlockNoteEditor}){
       x=e.clientX
       y=e.clientY
       if(Math.hypot(x-drag.x,y+scroller.scrollTop-drag.y)>3)draw()
-      else drag.target=-1
-      const target=drag.target
+      else {
+        drag.target=-1
+        drag.targetId=undefined
+        drag.placement=undefined
+      }
+      const current=drag
       stop()
-      if(target>=0)move(target)
+      if(current.sourceId){
+        if(current.targetId&&current.placement)moveNested(current.sourceId,current.targetId,current.placement)
+      }else if(current.target>=0)move(current.target)
     }
     function keydown(e:KeyboardEvent){
       if((e.target as Element)?.closest?.('.overlay, .preferences'))return
