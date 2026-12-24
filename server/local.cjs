@@ -43,6 +43,18 @@ async function launch(folder){
 
 function localAPI({address,directory=path.join(os.homedir(),'Note One','Backups'),open=launch,
   pick=process.platform==='win32'?()=>windowsFolder():null}={}){
+  function isLocalAbsolute(value){
+    return typeof value==='string'&&path.isAbsolute(value)&&!/^[\\/]{2}|[\x00-\x1f"]/.test(value)&&
+      (process.platform!=='win32'||/^[a-z]:[\\/]/i.test(value))
+  }
+  async function backupDirectory(value){
+    const target=value===undefined||value===''?directory:value
+    if(!isLocalAbsolute(target)){const error=Error('invalid backup path');error.code='EINVAL';throw error}
+    if(target===directory)await fs.mkdir(target,{recursive:true})
+    const real=await fs.realpath(target)
+    if(!(await fs.stat(real)).isDirectory()){const error=Error('backup path is not a directory');error.code='ENOTDIR';throw error}
+    return real
+  }
   return async (req,res,next)=>{
     if(!req.url.startsWith('/local/'))return next()
     const reply=(status,value)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(value))}
@@ -64,9 +76,10 @@ function localAPI({address,directory=path.join(os.homedir(),'Note One','Backups'
       const input=JSON.parse(bytes.toString())
       if(backup){
         if(input?.format!=='note-one/1'||!Array.isArray(input.notes))return reply(400,{})
-        await fs.mkdir(directory,{recursive:true})
+        const target=await backupDirectory(input.directory)
+        const backupBytes=Buffer.from(JSON.stringify({format:'note-one/1',notes:input.notes}))
         const name='Note-One-'+new Date().toISOString().replace(/[:.]/g,'-')+'-'+randomUUID().slice(0,8)+'.json'
-        await fs.writeFile(path.join(directory,name),bytes,{flag:'wx',mode:0o600})
+        await fs.writeFile(path.join(target,name),backupBytes,{flag:'wx',mode:0o600})
         return reply(201,{name})
       }
       let target=directory
@@ -81,7 +94,7 @@ function localAPI({address,directory=path.join(os.homedir(),'Note One','Backups'
           (process.platform==='win32'&&!/^[a-z]:[\\/]/i.test(target)))return reply(400,{})
         target=await fs.realpath(target)
         if(process.platform==='win32'&&!/^[a-z]:[\\/]/i.test(target))return reply(400,{})
-      }else if(input.kind==='backups')await fs.mkdir(directory,{recursive:true})
+      }else if(input.kind==='backups')target=await backupDirectory(input.directory)
       else return reply(400,{})
       if(!(await fs.stat(target)).isDirectory())return reply(400,{})
       try{await open(target)}

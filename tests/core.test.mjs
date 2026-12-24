@@ -48,11 +48,12 @@ test('selection conversion keeps outer spaces, rejects invalid, multiline and al
 
 test('local service opens the chosen directory and keeps backup files distinct',async t=>{
   const directory=await mkdtemp(join(tmpdir(),'note-one-'))
+  const custom=await mkdtemp(join(tmpdir(),'note-one-custom-'))
   const opened=[]
   const server=createServer((req,res)=>api(req,res,()=>res.end()))
   server.listen(0,'127.0.0.1')
   await once(server,'listening')
-  t.after(async()=>{server.close();await rm(directory,{recursive:true,force:true})})
+  t.after(async()=>{server.close();await rm(directory,{recursive:true,force:true});await rm(custom,{recursive:true,force:true})})
   const address='http://127.0.0.1:'+server.address().port
   let picked=directory
   const api=localAPI({address,directory,pick:()=>picked,open:p=>opened.push(p)})
@@ -61,16 +62,21 @@ test('local service opens the chosen directory and keeps backup files distinct',
   const files=await Promise.all([1,2].map(async()=> (await (await post('backup',backup)).json()).name))
   assert.notEqual(files[0],files[1])
   assert.deepEqual(JSON.parse(await readFile(join(directory,files[0]),'utf8')),backup)
+  const customFile=await (await post('backup',{...backup,directory:custom})).json()
+  assert.deepEqual(JSON.parse(await readFile(join(custom,customFile.name),'utf8')),backup)
+  assert.equal((await post('backup',{...backup,directory:'\\\\server\\share'})).status,400)
   assert.equal((await post('open',{kind:'backups'})).status,200)
   assert.deepEqual(opened,[directory])
+  assert.equal((await post('open',{kind:'backups',directory:custom})).status,200)
+  assert.deepEqual(opened,[directory,custom])
   assert.equal((await post('open',{kind:'custom',path:join(directory,files[0])})).status,400)
   assert.equal((await post('open',{kind:'backups'},'https://example.org')).status,403)
-  assert.equal(opened.length,1)
+  assert.equal(opened.length,2)
   const chosen=await post('open',{kind:'pick'})
-  assert.equal((await chosen.json()).path,opened[1])
+  assert.equal((await chosen.json()).path,opened[2])
   picked=''
   assert.deepEqual(await (await post('open',{kind:'pick'})).json(),{cancelled:true})
-  assert.equal(opened.length,2)
+  assert.equal(opened.length,3)
 })
 
 test('Base preserves legacy filters and independent views through a JSON round trip',()=>{

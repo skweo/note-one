@@ -1,23 +1,12 @@
 import {useState} from 'react'
 import {FolderOpen,FolderPlus,Archive,CodeXml,X} from 'lucide-react'
 import type { Note } from './storage'
-
-async function local(action:string,payload:unknown){
-  const unavailable='请双击 Note One.cmd 启动本地服务，再从打开的页面重试。'
-  const res=await fetch('/local/'+action,{method:'POST',headers:{'Content-Type':'application/json','X-Note-One':'desktop'},body:JSON.stringify(payload)})
-    .catch(()=>{throw Error(unavailable)})
-  if(res.status===413)throw Error('备份超过 128 MB，请使用「备份与导入」下载。')
-  const data=await res.json().catch(()=>null)
-  if(res.status===501)throw Error('当前系统请直接粘贴本地文件夹路径。')
-  if(res.status===502)throw Error('未能确认文件夹已打开。可复制路径到资源管理器查看。'+(data?.path||''))
-  if(data?.error==='missing')throw Error('找不到这个文件夹，请检查路径是否正确。')
-  if(data?.error==='denied')throw Error('没有访问权限，请选择其他文件夹。')
-  if(!res.ok||!data)throw Error(res.status===400?'请选择本机磁盘上已存在的文件夹。':unavailable)
-  return data
-}
+import {local} from './local'
 
 export function Folders({notes}:{notes:Note[]}){
   const [paths,setPaths]=useState<string[]>(()=>JSON.parse(localStorage.getItem('pinnedPaths')||'[]'))
+  const [autoBackupEnabled,setAutoBackupEnabled]=useState(()=>localStorage.getItem('autoBackupEnabled')!=='false')
+  const [autoBackupPath,setAutoBackupPath]=useState(()=>localStorage.getItem('autoBackupPath')||'')
   const [input,setInput]=useState('')
   const [message,setMessage]=useState('')
   const [busy,setBusy]=useState(false)
@@ -30,11 +19,11 @@ export function Folders({notes}:{notes:Note[]}){
     setMessage('')
     try{
       if(kind==='save'){
-        const data=await local('backup',{format:'note-one/1',notes})
+        const data=await local('backup',{format:'note-one/1',notes,directory:autoBackupPath||undefined})
         setMessage('已写入备份目录 · '+data.name)
       }else{
         if(kind==='pick')setMessage('请在系统窗口中选择文件夹…')
-        const result=await local('open',{kind,path})
+        const result=await local('open',kind==='backups'?{kind,directory:path}:{kind,path})
         if(result.cancelled){setMessage('已取消选择');return}
         const folder=result.path||path
         if(folder&&(kind==='custom'||kind==='pick')){
@@ -46,11 +35,40 @@ export function Folders({notes}:{notes:Note[]}){
     }catch(e){setMessage(e instanceof Error?e.message:'打开失败')}
     finally{setBusy(false)}
   }
+  async function chooseAutoBackup(){
+    setBusy(true)
+    setMessage('请在系统窗口中选择自动备份文件夹…')
+    try{
+      const result=await local('open',{kind:'pick'})
+      if(result.cancelled){setMessage('已取消选择');return}
+      const folder=result.path||''
+      if(!folder)return
+      localStorage.setItem('autoBackupPath',folder)
+      setAutoBackupPath(folder)
+      setMessage('自动备份目录已设为 '+folder)
+    }catch(e){setMessage(e instanceof Error?e.message:'选择失败')}
+    finally{setBusy(false)}
+  }
+  function resetAutoBackup(){
+    localStorage.removeItem('autoBackupPath')
+    setAutoBackupPath('')
+    setMessage('已恢复默认备份目录')
+  }
   return <div className="places">
-    <button disabled={busy} onClick={()=>perform('backups')}><FolderOpen/>打开备份文件夹</button>
+    <div className="pref-row"><div>自动备份<p>修改停止约 1.8 秒后保存一份 JSON 副本</p></div>
+      <button role="switch" aria-label="自动备份" aria-checked={autoBackupEnabled} onClick={()=>{
+        const next=!autoBackupEnabled
+        localStorage.setItem('autoBackupEnabled',String(next))
+        setAutoBackupEnabled(next)
+      }}><i/></button>
+    </div>
+    <p>当前目录：{autoBackupPath||'用户主目录 / Note One / Backups'}</p>
+    <button disabled={busy} onClick={chooseAutoBackup}><FolderPlus/>选择自动备份文件夹</button>
+    <button disabled={busy||!autoBackupPath} onClick={resetAutoBackup}><FolderOpen/>恢复默认目录</button>
+    <button disabled={busy} onClick={()=>perform('backups',autoBackupPath||undefined)}><FolderOpen/>打开备份文件夹</button>
     <button disabled={busy} onClick={()=>perform('save')}><Archive/>将全部笔记备份到此文件夹</button>
     <button disabled={busy} onClick={()=>perform('project')}><CodeXml/>打开项目文件夹</button>
-    <p>笔记自动保存在浏览器中。手动备份会在用户主目录下的 Note One / Backups 中新建 JSON 文件。</p>
+    <p>笔记自动保存在浏览器中。自动备份和手动备份都会使用当前目录，备份失败不会阻塞编辑。</p>
     {/Win/i.test(navigator.platform)&&<button disabled={busy} onClick={()=>perform('pick')}><FolderPlus/>选择本地文件夹并固定</button>}
     {paths.map(p=><div className="place" key={p}>
       <button disabled={busy} onClick={()=>perform('custom',p)} title={p}><FolderOpen/><span>{p}</span></button>

@@ -32,6 +32,7 @@ import './editor/editor.css'
 import './preferences.css'
 import {SidebarResize} from './SidebarResize'
 import './base/views.css'
+import {local} from './local'
 
 const root=createRoot(document.getElementById('root')!)
 type Theme='light'|'dark'
@@ -138,6 +139,9 @@ function App({initial}:{initial:Note[]}){
   const [revision,refresh]=useState(0)
   const unsaved=useRef(new Map<string,Note|undefined>())
   const pending=useRef(0)
+  const backupTimer=useRef<number|undefined>(undefined)
+  const backupInFlight=useRef(false)
+  const backupQueued=useRef(false)
   const currentId=useRef(id)
   currentId.current=id
   function replace(note:Note){
@@ -175,6 +179,31 @@ function App({initial}:{initial:Note[]}){
     window.clearTimeout(timer.current)
     timer.current=window.setTimeout(()=>setMsg(''),3000)
   }
+  async function autoBackup(){
+    if(localStorage.getItem('autoBackupEnabled')==='false')return
+    if(backupInFlight.current){backupQueued.current=true;return}
+    backupInFlight.current=true
+    try{
+      await local('backup',{
+        format:'note-one/1',
+        notes:live.current,
+        directory:localStorage.getItem('autoBackupPath')||undefined
+      })
+    }catch{
+      notify('自动备份失败，请检查备份目录')
+    }finally{
+      backupInFlight.current=false
+      if(backupQueued.current){
+        backupQueued.current=false
+        scheduleAutoBackup()
+      }
+    }
+  }
+  function scheduleAutoBackup(){
+    if(localStorage.getItem('autoBackupEnabled')==='false')return
+    window.clearTimeout(backupTimer.current)
+    backupTimer.current=window.setTimeout(()=>void autoBackup(),1800)
+  }
   function show(which:Modal){
     setQuery('')
     setModal(which)
@@ -196,6 +225,7 @@ function App({initial}:{initial:Note[]}){
     const previous=live.current.find(x=>x.id===n.id)
     if(!unsaved.current.has(n.id))unsaved.current.set(n.id,previous)
     replace(n)
+    scheduleAutoBackup()
     pending.current++
     setSaving(true)
     const before=errors.current.has(n.id)?unsaved.current.get(n.id):previous
@@ -288,7 +318,11 @@ function App({initial}:{initial:Note[]}){
       }
     }
     function leave(e:BeforeUnloadEvent){
-      if(pending.current||errors.current.size){e.preventDefault();e.returnValue=true}
+      if(pending.current||errors.current.size){
+        void autoBackup()
+        e.preventDefault()
+        e.returnValue=true
+      }
     }
     document.addEventListener('pointerdown',outside)
     window.addEventListener('keydown',keyboard,true)
