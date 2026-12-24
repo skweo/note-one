@@ -8,7 +8,7 @@ import {ImportCSV} from './ImportCSV'
 import {Base} from './base/Base'
 import {defaults,titleOf} from './base/model'
 import {Folders} from './Folders'
-import {useMath,FormulaDialog} from './math/Math'
+import {useMath} from './math/Math'
 import { useFolding } from './folding'
 const Canvas=lazy(()=>import('./Canvas'))
 import { createRoot } from 'react-dom/client'
@@ -60,8 +60,6 @@ function Sheet({note,patch,api,focusTitle,theme,pages,go,jump,create}:{pages:Pag
   const editor=useCreateBlockNote({initialContent:note.body,schema,extensions:[highlight],uploadFile,
     dictionary:{...zh,slash_menu:{...zh.slash_menu,divider:{...zh.slash_menu.divider,
       title:'分割线',subtext:'插入水平分割线',aliases:[...zh.slash_menu.divider.aliases,'分隔线','分割线','水平线','---']}}}})
-  const [formulaOpen,setFormulaOpen]=useState(false)
-  const openFormula=useCallback(()=>setFormulaOpen(true),[])
   useMath(editor)
   const expand=useFolding(editor,note.folded||[],folded=>patch({folded,body:editor.document}))
   useJump(editor,jump,expand)
@@ -69,6 +67,29 @@ function Sheet({note,patch,api,focusTitle,theme,pages,go,jump,create}:{pages:Pag
     api.current=editor
     return ()=>{api.current=null}
   },[editor,api])
+  useEffect(()=>{
+    const view=editor.prosemirrorView
+    function codeBlock(node:Node|null){
+      const element=node instanceof Element?node:node?.parentElement
+      return element?.closest('[data-content-type="codeBlock"]')
+    }
+    function copy(event:ClipboardEvent){
+      const selection=window.getSelection()
+      if(!selection||selection.isCollapsed||!event.clipboardData)return
+      const range=selection.rangeCount?selection.getRangeAt(0):null
+      const start=codeBlock(range?.startContainer??null)
+      const end=codeBlock(range?.endContainer??null)
+      if(!start||start!==end)return
+      const text=selection.toString()
+      if(!text)return
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      event.clipboardData.clearData()
+      event.clipboardData.setData('text/plain',text)
+    }
+    view.dom.addEventListener('copy',copy,true)
+    return ()=>view.dom.removeEventListener('copy',copy,true)
+  },[editor])
   return <article>
     {note.cover&&<Landscape/>}
     <input className="title" aria-label="笔记标题" autoFocus={focusTitle} value={note.title} placeholder="无标题笔记"
@@ -81,10 +102,9 @@ function Sheet({note,patch,api,focusTitle,theme,pages,go,jump,create}:{pages:Pag
         }
       }}/>
     <div className="meta"><span className="timestamp"><Clock3 size={15}/>最后编辑于 {time(note)} ·</span><BookOpen size={15}/>{note.folder}</div>
-    {formulaOpen&&<FormulaDialog editor={editor} close={()=>setFormulaOpen(false)}/>}
     <BlockNoteView sideMenu={false} slashMenu={false} editor={editor} theme={theme} formattingToolbar={false} emojiPicker={false} onChange={()=>patch({body:editor.document})}>
       <BlockControls expand={expand}/>
-      <InsertMenu expand={expand} openFormula={openFormula}/>
+      <InsertMenu expand={expand}/>
       <EmojiMenu/>
       <FormattingToolbarController formattingToolbar={SelectionToolbar}/>
     </BlockNoteView>

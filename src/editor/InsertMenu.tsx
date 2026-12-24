@@ -3,7 +3,7 @@ import {getDefaultReactSlashMenuItems,SuggestionMenuController,useBlockNoteEdito
 import {filterSuggestionItems,SuggestionMenu,SideMenuExtension} from '@blocknote/core/extensions'
 import {Decoration,DecorationSet} from '@tiptap/pm/view'
 import {Plugin,PluginKey,TextSelection} from '@tiptap/pm/state'
-import {Plus,Sigma} from 'lucide-react'
+import {Plus} from 'lucide-react'
 
 function AddBelow({expand}:{expand:(id:string)=>void}){
   const editor=useBlockNoteEditor()
@@ -32,21 +32,23 @@ export function BlockControls({expand}:{expand:(id:string)=>void}){
 }
 
 const hintKey=new PluginKey('activeEmptyLine')
-export function InsertMenu({openFormula,expand}:{openFormula:()=>void,expand:(id:string)=>void}){
+export function InsertMenu({expand}:{expand:(id:string)=>void}){
   const editor=useBlockNoteEditor()
   const menu=useExtension(SuggestionMenu)
   const items=useCallback(async(query:string)=>{
-    const choices=getDefaultReactSlashMenuItems(editor)
-    const divider=choices.findIndex(item=>item.title==='分割线')
-    const insert=divider<0?[]:choices.splice(divider,1).map(item=>({...item,group:'插入'}))
+    // BlockNote hides `key` from the React helper type, but keeps it on the runtime item.
+    const choices=getDefaultReactSlashMenuItems(editor) as Array<ReturnType<typeof getDefaultReactSlashMenuItems>[number]&{key:string}>
+    const commonKeys=['paragraph','heading','bullet_list']
+    const common=commonKeys.flatMap(key=>choices.filter(item=>item.key===key))
+    const remaining=choices.filter(item=>!commonKeys.includes(item.key))
+    const divider=remaining.findIndex(item=>item.title==='分割线')
+    const insert=divider<0?[]:remaining.splice(divider,1).map(item=>({...item,group:'插入'}))
     return filterSuggestionItems([
-      ...choices.slice(0,3),
+      ...common,
       ...insert,
-      {title:'公式',group:'插入',subtext:'预览行内公式或段落公式',icon:<Sigma size={18}/>,
-        aliases:['公式','行内公式','段落公式','数学','latex','math','equation'],onItemClick:openFormula},
-      ...choices.slice(3)
+      ...remaining
     ],query)
-  },[editor,openFormula])
+  },[editor])
 
   useEffect(()=>{
     const view=editor.prosemirrorView

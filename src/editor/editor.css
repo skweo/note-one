@@ -64,6 +64,14 @@ article .bn-block-content[data-content-type=codeBlock]>div>select>option{color:v
 .emoji-list:has(button:hover) .selected:not(:hover){background:transparent}
 article .bn-editor :is(code,[data-style-type=code]):not(pre *){background:color-mix(in srgb,var(--hint) 12%,transparent);color:#bc4548;padding:.14em .35em;border-radius:4px;font: .9em/1.6 Consolas,monospace;box-decoration-break:clone}
 .dark article .bn-editor :is(code,[data-style-type=code]):not(pre *){color:#ff938b}
+.bn-mantine .bn-suggestion-menu{max-width:330px;padding:4px;border-radius:10px}
+.bn-mantine .bn-suggestion-menu-label{padding:4px 9px;font-size:11px;line-height:16px}
+.bn-mantine .bn-suggestion-menu-item:not(.bn-suggestion-menu-item-small){min-height:38px;height:38px;padding:4px 8px}
+.bn-mantine .bn-suggestion-menu-item-small{min-height:30px;padding:3px 8px}
+.bn-mt-suggestion-menu-item-section[data-position=left]{padding:5px;margin-inline-end:7px}
+.bn-mt-suggestion-menu-item-body{padding-inline-end:5px}
+.bn-mt-suggestion-menu-item-title{font-size:13px;line-height:17px}
+.bn-mt-suggestion-menu-item-subtitle{font-size:10px;line-height:13px}
 .formula-modes{display:flex;gap:4px;background:var(--surface);padding:4px;margin:12px 0;border-radius:10px}
 .app .formula-modes button{justify-content:center;color:var(--hint);height:34px}
 .app .formula-modes button[aria-pressed=true]{background:var(--chip);color:var(--accent);font-weight:600}

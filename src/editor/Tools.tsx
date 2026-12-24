@@ -26,7 +26,7 @@ function SelectedFormula({display=false}:{display?:boolean}){
   const editor=useBlockNoteEditor()
   const Components=useComponentsContext()!
   const enabled=useEditorState({editor,selector:({editor})=>!!conversion(editor.prosemirrorState)})
-  const label=display?'转为段落公式':'转为行内公式'
+  const label=display?'标记为段落公式':'标记为行内公式'
   return <Components.FormattingToolbar.Button className="bn-toolbar-button" label={label}
     mainTooltip={label} secondaryTooltip={enabled?'LaTeX':'请选择同一段内的有效 LaTeX 文本'}
     icon={display?<SquareSigma size={18}/>:<Sigma size={18}/>} isDisabled={!enabled} onClick={()=>{

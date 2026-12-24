@@ -20,9 +20,8 @@
 article{animation:reveal .2s var(--ease)}
 .bn-editor .fold-hidden{display:none!important}
 .bn-editor .bn-block-content[data-content-type=heading]>.bn-inline-content:has(.fold-switch){position:relative;padding-left:26px}
-.bn-editor .fold-switch{position:absolute;display:inline-grid;place-items:center;top:50%;translate:0 -50%;left:0;padding:0;border:none;width:23px;height:24px;background:none;border-radius:5px;cursor:pointer;color:#598372;user-select:none}
+.bn-editor .fold-switch{position:absolute;display:inline-grid;place-items:center;top:50%;translate:0 -50%;left:0;padding:0;border:1px solid transparent;width:25px;height:25px;background:transparent;border-radius:7px;cursor:pointer;color:var(--accent);user-select:none}
 .fold-switch:before{content:"";width:8px;height:8px;border-bottom:2px solid;border-right:2px solid;rotate:45deg;transition:rotate .18s var(--ease);margin-top:-3px}
 .fold-switch[aria-expanded=false]:before{rotate:-45deg;margin-top:0}
-.bn-editor .fold-switch:hover{background:#e0ece6;color:#184933}
-.bn-editor .bn-block-outer:has(.fold-switch[aria-expanded=false]) .fold-switch[aria-expanded=false]{background:#edf4ef}
+.bn-editor .fold-switch:hover,.bn-editor .bn-block-outer:has(.fold-switch[aria-expanded=false]) .fold-switch[aria-expanded=false]{background:var(--chip);border-color:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent)}
 @media(prefers-reduced-motion:reduce){.app *,.app *::before,.app *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
