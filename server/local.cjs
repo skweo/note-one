@@ -43,6 +43,8 @@ async function launch(folder){
 
 function localAPI({address,directory=path.join(os.homedir(),'Note One','Backups'),open=launch,
   pick=process.platform==='win32'?()=>windowsFolder():null}={}){
+  let mcpState=null
+  const mcpCommands=[]
   function isLocalAbsolute(value){
     return typeof value==='string'&&path.isAbsolute(value)&&!/^[\\/]{2}|[\x00-\x1f"]/.test(value)&&
       (process.platform!=='win32'||/^[a-z]:[\\/]/i.test(value))
@@ -63,17 +65,37 @@ function localAPI({address,directory=path.join(os.homedir(),'Note One','Backups'
     if(req.method!=='POST'||!['127.0.0.1:'+port,'localhost:'+port].includes(host)||req.headers.origin!=='http://'+host||
       req.headers['content-type']?.split(';')[0].trim()!=='application/json'||req.headers['x-note-one']!=='desktop')return reply(403,{})
     const backup=req.url==='/local/backup'
-    if(!backup&&req.url!=='/local/open')return reply(404,{})
+    const mcp=req.url==='/local/mcp'
+    if(!backup&&!mcp&&req.url!=='/local/open')return reply(404,{})
     try{
       const chunks=[]
       let size=0
       for await(const chunk of req){
         size+=chunk.length
-        if(size>(backup?128*1024*1024:8192))return reply(413,{})
+        if(size>((backup||mcp)?128*1024*1024:8192))return reply(413,{})
         chunks.push(chunk)
       }
       const bytes=Buffer.concat(chunks)
       const input=JSON.parse(bytes.toString())
+      if(mcp){
+        if(input?.kind==='state'){
+          if(input.format!=='note-one/1'||!Array.isArray(input.notes))return reply(400,{})
+          mcpState={format:'note-one/1',notes:input.notes}
+          return reply(200,{ok:true})
+        }
+        if(input?.kind==='read'){
+          if(!mcpState)return reply(404,{error:'no-state'})
+          return reply(200,mcpState)
+        }
+        if(input?.kind==='command'){
+          if(typeof input.op!=='string'||!input.op||!input.args||typeof input.args!=='object'||Array.isArray(input.args))return reply(400,{})
+          const id=randomUUID()
+          mcpCommands.push({id,op:input.op,args:input.args})
+          return reply(202,{id})
+        }
+        if(input?.kind==='poll')return reply(200,{commands:mcpCommands.splice(0)})
+        return reply(400,{})
+      }
       if(backup){
         if(input?.format!=='note-one/1'||!Array.isArray(input.notes))return reply(400,{})
         const target=await backupDirectory(input.directory)

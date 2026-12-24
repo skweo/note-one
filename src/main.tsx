@@ -32,7 +32,7 @@ import './editor/editor.css'
 import './preferences.css'
 import {SidebarResize} from './SidebarResize'
 import './base/views.css'
-import {local} from './local'
+import {local,mcp} from './local'
 
 const root=createRoot(document.getElementById('root')!)
 type Theme='light'|'dark'
@@ -142,12 +142,15 @@ function App({initial}:{initial:Note[]}){
   const backupTimer=useRef<number|undefined>(undefined)
   const backupInFlight=useRef(false)
   const backupQueued=useRef(false)
+  const mcpTimer=useRef<number|undefined>(undefined)
+  const mcpPollBusy=useRef(false)
   const currentId=useRef(id)
   currentId.current=id
   function replace(note:Note){
     const all=live.current
     live.current=all.some(x=>x.id===note.id)?all.map(x=>x.id===note.id?note:x):[...all,note]
     setNotes(live.current)
+    scheduleMCPState()
   }
   async function sync(key:string,force=false){
     const snapshot=live.current.find(n=>n.id===key)
@@ -203,6 +206,83 @@ function App({initial}:{initial:Note[]}){
     if(localStorage.getItem('autoBackupEnabled')==='false')return
     window.clearTimeout(backupTimer.current)
     backupTimer.current=window.setTimeout(()=>void autoBackup(),1800)
+  }
+  async function publishMCPState(){
+    try{await mcp({kind:'state',format:'note-one/1',notes:live.current})}catch{}
+  }
+  function scheduleMCPState(){
+    window.clearTimeout(mcpTimer.current)
+    mcpTimer.current=window.setTimeout(()=>void publishMCPState(),350)
+  }
+  function blockFromMCP(args:Record<string,unknown>){
+    const type=typeof args.type==='string'?args.type:'paragraph'
+    const content=typeof args.content==='string'?args.content:''
+    const block:Record<string,unknown>={type,content}
+    if(type==='heading')block.props={level:args.level===1||args.level===3?args.level:2}
+    if(type==='codeBlock')block.props={language:typeof args.language==='string'?args.language:'text'}
+    if(type==='checkListItem')block.props={checked:Boolean(args.checked)}
+    return block
+  }
+  function noteByIdOrTitle(value:unknown){
+    if(typeof value!=='string')return undefined
+    return live.current.find(n=>n.id===value)||live.current.find(n=>titleOf(n)===value)
+  }
+  async function applyMCPCommand(command:{op:string,args:Record<string,unknown>}){
+    const args=command.args||{}
+    if(command.op==='create_note'){
+      const n=createNote(typeof args.folder==='string'&&args.folder.trim()?args.folder:'我的笔记',typeof args.title==='string'?args.title:'')
+      if(typeof args.content==='string'&&args.content)n.body=[blockFromMCP(args) as never]
+      storeNote(n)
+      return
+    }
+    const note=noteByIdOrTitle(args.id??args.title)
+    if(!note)throw Error('找不到指定笔记')
+    if(command.op==='read_note')return
+    if(command.op==='update_note'){
+      const next={...note,updated:Date.now()}
+      if(typeof args.title==='string')next.title=args.title
+      if(typeof args.content==='string')next.body=[blockFromMCP(args) as never]
+      storeNote(next)
+      return
+    }
+    if(command.op==='append_block'){
+      storeNote({...note,body:[...note.body,blockFromMCP(args) as never],updated:Date.now()})
+      return
+    }
+    if(command.op==='move_block'){
+      const from=Number(args.fromIndex),to=Number(args.toIndex)
+      if(!Number.isInteger(from)||!Number.isInteger(to)||from<0||to<0||from>=note.body.length||to>=note.body.length)throw Error('区块索引超出范围')
+      const body=[...note.body]
+      const [moved]=body.splice(from,1)
+      body.splice(to,0,moved)
+      storeNote({...note,body,updated:Date.now()})
+      return
+    }
+    if(command.op==='link_notes'){
+      const target=noteByIdOrTitle(args.targetId??args.targetTitle)
+      if(!target)throw Error('找不到要链接的目标笔记')
+      storeNote({...note,body:[...note.body,{type:'paragraph',content:'[['+titleOf(target)+']]'} as never],updated:Date.now()})
+      return
+    }
+    if(command.op==='delete_note'){
+      storeNote({...note,trash:true,updated:Date.now()})
+      return
+    }
+    if(command.op==='restore_note'){
+      storeNote({...note,trash:false,updated:Date.now()})
+      return
+    }
+    throw Error('不支持的 MCP 操作')
+  }
+  async function pollMCPCommands(){
+    if(mcpPollBusy.current)return
+    mcpPollBusy.current=true
+    try{
+      const result=await mcp({kind:'poll'}) as {commands?:{op:string,args:Record<string,unknown>}[]}
+      for(const command of result.commands||[]){
+        try{await applyMCPCommand(command)}catch(e){notify(e instanceof Error?e.message:'MCP 操作失败')}
+      }
+    }catch{}finally{mcpPollBusy.current=false}
   }
   function show(which:Modal){
     setQuery('')
@@ -298,6 +378,11 @@ function App({initial}:{initial:Note[]}){
   useEffect(()=>{
     document.title=current?titleOf(current)+' · Note One':'Note One'
   },[current?.title,id])
+  useEffect(()=>{
+    void publishMCPState()
+    const timer=window.setInterval(()=>void pollMCPCommands(),700)
+    return ()=>window.clearInterval(timer)
+  },[])
   useEffect(()=>{
     function outside(e:PointerEvent){
       if(!popup.current?.contains(e.target as Node))setMenu(false)

@@ -10,7 +10,7 @@ Note One 是一款面向电脑的中文本地笔记应用。用区块写正文�
 
 > **保存位置**　笔记随浏览器配置和访问地址保存在本机。请固定使用同一个地址，并在清理网站数据、换浏览器或换电脑前导出完整 JSON 备份。多窗口同时编辑时请留意更新提示和冲突副本。
 
-[启动](#启动) · [写笔记](#写笔记) · [整理与搜索](#整理与搜索) · [无限画布](#无限画布) · [Base 数据库](#base-数据库) · [备份与迁移](#备份与迁移) · [保存与冲突](#保存与冲突) · [AI 接入](#ai-接入)
+[启动](#启动) · [写笔记](#写笔记) · [整理与搜索](#整理与搜索) · [无限画布](#无限画布) · [Base 数据库](#base-数据库) · [备份与迁移](#备份与迁移) · [Windows 桌面端](#windows-桌面端) · [保存与冲突](#保存与冲突) · [AI 接入](#ai-接入)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/base-dark.png">
@@ -30,6 +30,17 @@ npm start
 ```
 
 打开 [本机应用](http://127.0.0.1:5186)。停止服务可按 `Ctrl+C`。更新源码后重新执行 `npm ci` 和 `npm run build`，再启动服务。开发时用 `npm run dev`，两种服务共用 5186 端口，请一次运行一个。
+
+### Windows 桌面端
+
+项目现在提供 Tauri Windows 桌面包，适配 Windows x64。安装包由 `npm run desktop:build` 生成，文件位于 `src-tauri/target/release/bundle/`。
+
+```sh
+npm ci
+npm run desktop:build
+```
+
+生成的安装包包括 NSIS 安装程序和 MSI 安装程序。桌面端直接使用 Rust 命令处理文件夹选择、打开目录、自动备份和 MCP 桥接，不需要额外启动 `Note One.cmd`。当前桌面端只发布 Windows 版本，iOS 和 Linux 暂不包含在构建目标中。
 
 ## 写笔记
 
@@ -116,11 +127,24 @@ CSV 支持 UTF-8、带 BOM 的 UTF-16、GBK 以及逗号、分号或制表符分
 
 ### AI 接入
 
-如果希望 GPT 直接搜索、创建和编辑 Note One 中的笔记，推荐使用 **MCP**。CLI 更适合从命令行启动一次性任务，MCP 更适合把 Note One 的本地能力作为长期工具提供给 ChatGPT、Codex 或其他支持 MCP 的客户端。
+Note One 提供一个本地 MCP Server，适合让 Codex 直接搜索、读取、创建和修改笔记。电脑端应用需要保持运行，MCP Server 通过本机桥接读取当前状态并提交操作。
 
-推荐的接入结构是 `Note One MCP Server → GPT/Codex/支持 MCP 的客户端`。可以逐步开放 `search_notes`、`read_note`、`create_note`、`append_block`、`update_note`、`link_notes`、`list_backlinks` 和 `export_backup` 等工具。应用内的 AI 输入框则可以使用 `Note One UI → 本地 Node 服务 → OpenAI Responses API`，API Key 只放在本地服务或环境变量中，不放在 React 前端。
+支持的工具包括 `search_notes`、`read_note`、`create_note`、`update_note`、`append_block`、`move_block`、`link_notes`、`list_backlinks`、`delete_note` 和 `restore_note`。
 
-ChatGPT 或 Codex 的订阅不会自动变成应用的 OpenAI API 配额。若在 Note One 内直接调用 API，需要单独配置 API Key 和计费。习惯记录建议先做成可查看、可修改、可删除的本地记忆，经过确认后再保存。
+在 Codex 的 `~/.codex/config.toml` 中加入以下配置。路径请替换成你的实际项目目录。
+
+```toml
+[mcp_servers.note_one]
+command = "node"
+args = ["<项目目录>/mcp/server.mjs"]
+cwd = "<项目目录>"
+startup_timeout_sec = 10
+default_tools_approval_mode = "prompt"
+```
+
+也可以在项目目录运行 `npm run mcp` 检查 MCP Server 是否能启动。先启动 Note One，再让 Codex 执行 `search_notes` 测试连接。
+
+当前 MCP 是电脑端本地连接，不上传笔记。写入操作默认交给 Codex 的审批机制处理。习惯记录建议先做成可查看、可修改、可删除的本地数据，经过确认后再保存。
 
 ## 保存与冲突
 
