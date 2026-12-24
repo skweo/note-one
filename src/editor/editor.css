@@ -106,3 +106,8 @@ article .bn-editor:focus .active-blank[data-content-type=paragraph]>.bn-inline-c
   font:inherit;
   font-style:normal
 }
+
+/* Tauri WebView uses the pointer based block mover instead of native HTML5 drag. */
+.desktop .bn-side-menu-button:has([data-test=dragHandle]){cursor:grab!important;touch-action:none;user-select:none;-webkit-user-drag:none}
+.desktop-block-dragging,.desktop-block-dragging *{cursor:grabbing!important;user-select:none!important}
+.desktop-block-dragging .bn-side-menu-button:has([data-test=dragHandle]){cursor:grabbing!important}

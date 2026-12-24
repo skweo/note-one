@@ -118,8 +118,13 @@ export function BlockSelection({editor}:{editor:BlockNoteEditor}){
     }
     let drag:{x:number,y:number,moving:boolean,target:number}|undefined
     let x=0,y=0,frame=0
+    let desktopDragging=false
     function stop(){
       drag=undefined
+      if(desktopDragging){
+        desktopDragging=false
+        document.body.classList.remove('desktop-block-dragging')
+      }
       rect.hidden=true
       cancelAnimationFrame(frame)
       frame=0
@@ -161,17 +166,27 @@ export function BlockSelection({editor}:{editor:BlockNoteEditor}){
     function down(e:PointerEvent){
       if(!(e.target instanceof Element))return
       const el=e.target
-      const moving=!!el.closest('.picked-grip')&&!!selected().length
+      const handle=el.closest('.bn-side-menu-button')?.querySelector('[data-test="dragHandle"]')
+      const handleId=handle?.getAttribute('data-side-menu-block-id')||undefined
+      const handleDrag=!!handleId && !!el.closest('.desktop')
+      const moving=handleDrag || (!!el.closest('.picked-grip')&&!!selected().length)
       if(bar.current?.contains(el)&&!moving)return
       stop()
-      if(!moving)mark([])
+      if(handleDrag){
+        if(!selected().includes(handleId))mark([handleId])
+      }else if(!moving)mark([])
       if(e.button!==0||!scroller.contains(el)||el.closest('input,textarea,button,a,select,.overlay,.bn-side-menu')&&!moving)return
       // A floating menu can extend below the last block into the marquee start zone.
-      if(el.closest('.bn-root:not(.bn-editor)')&&!view.dom.contains(el))return
+      if(!handleDrag&&el.closest('.bn-root:not(.bn-editor)')&&!view.dom.contains(el))return
       const b=view.dom.getBoundingClientRect()
       if(!moving&&(e.clientY<b.top-12||(e.clientX>=b.left&&e.clientX<=b.right&&e.clientY<b.bottom)))return
       if(e.clientX>=scroller.getBoundingClientRect().left+scroller.clientLeft+scroller.clientWidth)return
       e.preventDefault()
+      e.stopPropagation()
+      if(handleDrag){
+        desktopDragging=true
+        document.body.classList.add('desktop-block-dragging')
+      }
       view.dom.blur()
       window.getSelection()?.removeAllRanges()
       x=e.clientX
@@ -183,6 +198,14 @@ export function BlockSelection({editor}:{editor:BlockNoteEditor}){
       x=e.clientX
       y=e.clientY
       if(!frame)frame=requestAnimationFrame(tick)
+    }
+    function nativeDrag(e:DragEvent){
+      if(!(e.target instanceof Element)||!e.target.closest('.desktop'))return
+      const handle=e.target.closest('.bn-side-menu-button')?.querySelector('[data-test="dragHandle"]')
+      if(handle){
+        e.preventDefault()
+        e.stopPropagation()
+      }
     }
     function up(e:PointerEvent){
       if(!drag)return
@@ -219,7 +242,7 @@ export function BlockSelection({editor}:{editor:BlockNoteEditor}){
         e.shiftKey?editor.redo():editor.undo()
       }else if(e.key==='Tab')mark([])
     }
-    const events={pointerdown:down,pointermove:pointer,pointerup:up,pointercancel:stop,keydown,copy,cut:copy}
+    const events={pointerdown:down,pointermove:pointer,pointerup:up,pointercancel:stop,dragstart:nativeDrag,keydown,copy,cut:copy}
     for(const [name,fn] of Object.entries(events))window.addEventListener(name,fn as EventListener,true)
     window.addEventListener('blur',stop)
     return ()=>{
