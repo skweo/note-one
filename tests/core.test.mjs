@@ -6,7 +6,7 @@ import {mkdtemp, readFile, rm} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {defaults,indexEntries,project} from '../src/base/model.ts'
-import {tokens,formula} from '../src/math/latex.ts'
+import {tokens,formula,selectionFormula} from '../src/math/latex.ts'
 import {localAPI} from '../server/local.cjs'
 
 test('Base indexes nested media, groups and filters, excluding trash',()=>{
@@ -24,6 +24,15 @@ test('LaTeX parses inline, display and escaped delimiters and keeps invalid sour
   assert.ok(m.every(t=>formula(t).includes('katex')))
   assert.match(formula(m[1]),/katex-display/)
   assert.equal(formula([...tokens('$\\notARealCommand$')][0]),null)
+})
+
+test('selection conversion keeps outer spaces, rejects invalid, multiline and already delimited input',()=>{
+  const value=String.raw`\frac{a}{b}`
+  const result=selectionFormula('  '+value+' ')
+  assert.deepEqual(result,{offset:2,length:value.length,source:'$'+value+'$'})
+  for(const bad of [' ','$x$','$$x$$','x\ny',String.raw`\(a+b\)`,String.raw`\frac{1}`]){
+    assert.equal(selectionFormula(bad),null)
+  }
 })
 
 test('local service opens the chosen directory and keeps backup files distinct',async t=>{

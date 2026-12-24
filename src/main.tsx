@@ -8,7 +8,9 @@ import { useFolding } from './folding'
 const Canvas=lazy(()=>import('./Canvas'))
 import { createRoot } from 'react-dom/client'
 import { BlockNoteView } from '@blocknote/mantine'
-import { useCreateBlockNote } from '@blocknote/react'
+import { FormattingToolbarController, useCreateBlockNote } from '@blocknote/react'
+import {schema,highlight} from './editor/code'
+import {DividerButton,SelectionToolbar} from './editor/Tools'
 import { zh } from '@blocknote/core/locales'
 import type { BlockNoteEditor } from '@blocknote/core'
 import '@blocknote/mantine/style.css'
@@ -18,6 +20,8 @@ import { Landscape } from './Landscape'
 import './style.css'
 import './motion.css'
 import './theme.css'
+import {EmojiMenu} from './editor/Emoji'
+import './editor/editor.css'
 
 const root=createRoot(document.getElementById('root')!)
 type Theme='light'|'dark'
@@ -34,7 +38,9 @@ async function uploadFile(file:File):Promise<string>{
 }
 
 function Sheet({note,patch,api,focusTitle,theme}:{theme:Theme,note:Note,patch:(p:Partial<Note>)=>void,api:React.RefObject<BlockNoteEditor|null>,focusTitle:boolean}){
-  const editor=useCreateBlockNote({initialContent:note.body,dictionary:zh,uploadFile})
+  const editor=useCreateBlockNote({initialContent:note.body,schema,extensions:[highlight],uploadFile,
+    dictionary:{...zh,slash_menu:{...zh.slash_menu,divider:{...zh.slash_menu.divider,
+      title:'分割线',subtext:'插入水平分割线',aliases:[...zh.slash_menu.divider.aliases,'分隔线','分割线','水平线','---']}}}})
   useMath(editor)
   useFolding(editor,note.folded||[],folded=>patch({folded,body:editor.document}))
   useEffect(()=>{
@@ -52,8 +58,11 @@ function Sheet({note,patch,api,focusTitle,theme}:{theme:Theme,note:Note,patch:(p
           editor.focus()
         }
       }}/>
-    <div className="meta"><Clock3 size={15}/>最后编辑于 {time(note)}<span>·</span><BookOpen size={15}/>{note.folder}<FormulaButton editor={editor}/></div>
-    <BlockNoteView editor={editor} theme={theme} onChange={()=>patch({body:editor.document})}/>
+    <div className="meta"><Clock3 size={15}/>最后编辑于 {time(note)}<span>·</span><BookOpen size={15}/>{note.folder}<DividerButton editor={editor}/><FormulaButton editor={editor}/></div>
+    <BlockNoteView editor={editor} theme={theme} formattingToolbar={false} emojiPicker={false} onChange={()=>patch({body:editor.document})}>
+      <EmojiMenu/>
+      <FormattingToolbarController formattingToolbar={SelectionToolbar}/>
+    </BlockNoteView>
   </article>
 }
 

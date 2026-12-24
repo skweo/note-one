@@ -35,6 +35,13 @@ npm start
 4. 点「新建 Base」，在顶部命名。用「视图」切换表格和卡片，按笔记本或类型分组，按修改时间排序。用「属性」选择列，在标签列输入关键词，再按标签搜索。每个 Base 保存各自的条件，数据来自当前笔记库。附件行打开所属笔记或画布，标签与收藏也归属该页面。
 5. 按 `Ctrl+K` 搜索，点右上角太阳或月亮切换主题。首次打开采用系统配色。
 
+### 编辑器快捷操作
+
+- 点笔记标题下的「分割线」，或在空行输入 `/分割线` 并按回车。可拖动左侧手柄调整位置。
+- 选中同一段里的 `E=mc^2` 或 `\frac{a}{b}` 等 LaTeX 源码，点击浮动工具栏中代码按钮旁的 **Σ**，即可转为行内公式。保留顶部「公式」入口用于预览和插入独立公式。
+- 输入 `/表情` 并按回车，在底栏选择最近使用、笑脸、人物、动物、食物等分类。方向键移动，回车插入。也可以在正文输入 `:smile` 搜索。
+- 输入 `/代码块` 后用左上角菜单切换语言。支持 C、C++、Python、MATLAB、HTML、Bash、Go、AsciiDoc、CSS、JSON、Markdown、R、Rust、PHP、PowerShell、JavaScript、TypeScript、JSX、TSX、Java、C#、LaTeX、SQL、YAML 和 XML。纯文本 / ASCII 模式保留空格和等宽对齐。高亮规则随应用打包，按需加载。
+
 | 公式编辑 | 无限画布 |
 | --- | --- |
 | [![亮色公式编辑器](docs/screenshots/editor.png)](docs/screenshots/editor.png) | [![亮色画布](docs/screenshots/canvas.png)](docs/screenshots/canvas.png) |
@@ -57,6 +64,7 @@ src/
   storage.ts        本地存储和备份导入
   folding.ts        章节折叠
   base/             表格、卡片视图和索引
+  editor/           代码高亮、选区工具栏、分割线与表情面板
   math/             公式识别、预览与编辑
   Canvas.tsx        无限画布交互
   graph.ts          画布数据及引用还原

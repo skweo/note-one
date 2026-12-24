@@ -1,0 +1,67 @@
+.app,.bn-root{
+  --thumb:#b3c6bb;
+  --thumb-hover:#68967e;
+}
+.app.dark,.bn-root[data-color-scheme=dark],.bn-root.dark{
+  --thumb:#50695d;
+  --thumb-hover:#86b59e;
+}
+:is(.app,.bn-root) *{scrollbar-color:var(--thumb) transparent;scrollbar-width:thin}
+@supports selector(::-webkit-scrollbar){
+  :is(.app,.bn-root) *{scrollbar-color:auto;scrollbar-width:auto}
+  :is(.app,.bn-root) *::-webkit-scrollbar{width:11px;height:11px}
+  :is(.app,.bn-root) *::-webkit-scrollbar-track,
+  :is(.app,.bn-root) *::-webkit-scrollbar-corner{background:transparent}
+  :is(.app,.bn-root) *::-webkit-scrollbar-thumb{
+    background:var(--thumb);border:3px solid transparent;background-clip:padding-box;
+    border-radius:12px;min-height:32px
+  }
+  :is(.app,.bn-root) *::-webkit-scrollbar-thumb:hover{background-color:var(--thumb-hover);border-width:2px}
+  :is(.app,.bn-root) *::-webkit-scrollbar-button{display:none}
+}
+.meta button.equation+.equation{margin-left:0}
+.meta button.divider-action{background:transparent;color:var(--hint)}
+.meta button.equation:hover{background:var(--hover);color:var(--accent)}
+article [data-content-type=divider] hr{
+  border:0;border-top:1px solid color-mix(in srgb,var(--hint) 42%,transparent);
+  margin:12px 0
+}
+article .bn-block-content[data-content-type=codeBlock]{
+  margin-block:6px;position:relative;padding:0;border-radius:10px;
+  background:var(--surface);color:var(--fg);border:1px solid var(--line)
+}
+article .bn-block-content[data-content-type=codeBlock]>pre{
+  padding:42px 18px 14px;font:14px/1.65 Consolas,"Cascadia Mono",monospace;
+  white-space:pre;tab-size:4
+}
+article .bn-block-content[data-content-type=codeBlock]>div>select{
+  color:var(--accent);background:var(--chip);opacity:1!important;appearance:auto;
+  border-radius:5px;left:12px;top:8px;padding:3px 6px;font-weight:500;
+  font-family:inherit;font-size:12px;transition:none
+}
+article .bn-block-content[data-content-type=codeBlock]>div>select>option{color:var(--fg);background:var(--bg)}
+.light article pre .shiki{color:var(--shiki-light)}
+.dark article pre .shiki{color:var(--shiki-dark)}
+.emoji-panel{
+  --panel-fg:#25332c;--panel-bg:#fff;--panel-accent:#256249;--panel-chip:#e3f2e9;--panel-hint:#65756c;--panel-line:#e3ebe6;
+  width:390px;max-width:calc(100vw - 24px);height:344px;max-height:inherit;display:flex;flex-direction:column;
+  background:var(--panel-bg);color:var(--panel-fg);border:1px solid var(--panel-line);
+  border-radius:14px;box-shadow:0 8px 30px #11291c24,0 2px 6px #11291c0a;overflow:hidden;
+  font:14px/1.4 "Segoe UI","Microsoft YaHei UI",sans-serif
+}
+:is(.dark,[data-color-scheme=dark]) .emoji-panel{
+  --panel-fg:#e1e9e6;--panel-bg:#222725;--panel-accent:#9cdcbc;--panel-chip:#30483d;--panel-hint:#a4b5ae;--panel-line:#39453f
+}
+.emoji-panel button{border:none;background:transparent;cursor:pointer;display:grid;place-items:center;
+  padding:0;min-width:0;border-radius:7px;color:var(--panel-hint);font:22px/1 "Segoe UI Emoji","Apple Color Emoji",sans-serif}
+.emoji-caption,.emoji-quick{display:flex;align-items:center;gap:4px;flex:none;padding:7px 12px}
+.emoji-caption strong{font-weight:600;margin-right:auto}
+.emoji-caption span{max-width:55%;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;font-size:12px;color:var(--panel-hint)}
+.emoji-caption button{height:28px;width:28px;font-size:18px}
+.emoji-list{display:grid;align-content:start;padding:0 5px 8px 10px;overflow:auto;flex:1;overscroll-behavior:contain;scrollbar-gutter:stable}
+.emoji-list button{height:36px}
+.emoji-list>div{grid-column:1/-1;text-align:center;padding:36px 0;color:var(--panel-hint)}
+.emoji-quick{border-top:1px solid var(--panel-line);padding:7px 9px;gap:2px}
+.emoji-quick button{flex:1;height:34px}
+.emoji-panel button:is(:hover,:focus-visible,.selected,[aria-pressed=true]){color:var(--panel-accent);background:var(--panel-chip)}
+.emoji-list:has(button:hover) .selected:not(:hover){background:transparent}
