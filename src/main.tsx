@@ -9,6 +9,7 @@ import {Base} from './base/Base'
 import {defaults,titleOf} from './base/model'
 import {Folders} from './Folders'
 import {useMath} from './math/Math'
+import {formula,tokens} from './math/latex'
 import { useFolding } from './folding'
 const Canvas=lazy(()=>import('./Canvas'))
 import { createRoot } from 'react-dom/client'
@@ -56,8 +57,34 @@ async function uploadFile(file:File):Promise<string>{
   })
 }
 
+const latexLanguages=new Set(['latex','tex','math','mathematics'])
+function formulaMarkdownFromPaste(text:string,language=''){
+  const raw=text.replace(/\r\n/g,'\n').trim()
+  if(!raw)return null
+  const fence=raw.match(/^```([^\n`]*)\n([\s\S]*?)\n?```$/)
+  const hinted=fence?.[1].trim().toLowerCase()||language.trim().toLowerCase()
+  const source=(fence?.[2]??raw).trim()
+  const matches=[...tokens(source)]
+  if(matches.length===1&&matches[0][0]===source&&formula(matches[0]))return source
+  if(!latexLanguages.has(hinted))return null
+  if(!source)return null
+  return `$$${source}$$`
+}
+
 function Sheet({note,patch,api,focusTitle,theme,pages,go,jump,create}:{pages:Page[],go:Go,jump?:Jump,create:(title:string)=>Page,theme:Theme,note:Note,patch:(p:Partial<Note>)=>void,api:React.RefObject<BlockNoteEditor|null>,focusTitle:boolean}){
   const editor=useCreateBlockNote({initialContent:note.body,schema,extensions:[highlight],uploadFile,
+    pasteHandler:({event,editor,defaultPasteHandler})=>{
+      const text=event.clipboardData?.getData('text/plain')||''
+      const html=event.clipboardData?.getData('text/html')||''
+      const customLanguage=event.clipboardData?.getData('application/x-note-one-code-language')||''
+      const htmlLanguage=html.match(/language-([a-z0-9+#-]+)/i)?.[1]||''
+      const language=customLanguage||htmlLanguage
+      const markdown=formulaMarkdownFromPaste(text,language)
+      if(!markdown)return defaultPasteHandler()
+      event.preventDefault()
+      editor.pasteMarkdown(markdown)
+      return true
+    },
     dictionary:{...zh,slash_menu:{...zh.slash_menu,divider:{...zh.slash_menu.divider,
       title:'分割线',subtext:'插入水平分割线',aliases:[...zh.slash_menu.divider.aliases,'分隔线','分割线','水平线','---']}}}})
   useMath(editor)
@@ -86,6 +113,8 @@ function Sheet({note,patch,api,focusTitle,theme,pages,go,jump,create}:{pages:Pag
       event.stopImmediatePropagation()
       event.clipboardData.clearData()
       event.clipboardData.setData('text/plain',text)
+      const language=start.querySelector('select')?.value?.trim().toLowerCase()
+      if(language)event.clipboardData.setData('application/x-note-one-code-language',language)
     }
     view.dom.addEventListener('copy',copy,true)
     return ()=>view.dom.removeEventListener('copy',copy,true)
