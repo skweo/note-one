@@ -23,11 +23,10 @@
 .dock button{min-width:38px;min-height:34px;padding:7px}
 .bar,.panel{left:50%;translate:-50% 0;bottom:24px}
 .bar button{padding:9px 15px}
-.bar button:first-of-type,.blank button{color:#a3e5c7}
+.bar button:first-of-type{color:#a3e5c7}
 .blank{position:absolute;left:50%;top:46%;translate:-50% -50%;text-align:center;pointer-events:none;color:#a4b7ae;animation:appear .2s var(--ease)}
 .blank h2{font-size:20px;color:#e5ece8;font-weight:500;margin:15px 0 6px}
-.blank p{margin:0 0 23px;font-size:13px}
-.blank button{pointer-events:auto;border:1px solid #486858;background:#233e32;margin:auto;padding:10px 16px}
+.blank p{margin:0;font-size:13px}
 .counts{position:absolute;font-size:12px;color:#9ca9a3;bottom:20px;left:18px;pointer-events:none}
 .panel{display:block;bottom:90px;width:322px;padding:19px;max-height:50%;overflow:auto}
 .panel b{display:block;margin-bottom:10px}

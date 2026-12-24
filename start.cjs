@@ -13,7 +13,7 @@ function open(){
 const local=require('./server/local.cjs').localAPI({address})
 const server=http.createServer((req,res)=>local(req,res,()=>{
   function reject(){res.writeHead(404);res.end()}
-  if(req.headers.host!==host+':'+port||req.method!=='GET')return reject()
+  if(![host+':'+port,'localhost:'+port].includes(req.headers.host)||req.method!=='GET')return reject()
   if(req.url==='/status'){res.end('Note One');return}
   const url=req.url.split('?')[0]
   const file=path.resolve(root,url==='/'?'index.html':'.'+url)

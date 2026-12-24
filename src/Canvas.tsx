@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState
 import { ReactFlow, ReactFlowProvider, Background, Handle, NodeResizer, ConnectionMode, Position, MarkerType, addEdge, applyNodeChanges, applyEdgeChanges, useReactFlow, useViewport, type NodeProps } from '@xyflow/react'
 import { FileText, ImagePlus, Maximize, Minus, Plus, Scan, SquarePen, Trash2, Workflow, ExternalLink, CircleHelp, X } from 'lucide-react'
 import '@xyflow/react/dist/style.css'
-import { card, example, serialise, type Board, type Graph, type Card } from './graph'
+import { card, serialise, type Board, type Graph, type Card } from './graph'
 import { extractText, type Note } from './storage'
 import {MathText} from './math/Math'
 import './canvas.css'
@@ -47,7 +47,7 @@ function ZoomLevel(){
   const {zoom}=useViewport()
   return <>{Math.round(zoom*100)}%</>
 }
-const duration=()=>matchMedia('(prefers-reduced-motion: reduce)').matches?0:240
+const duration=()=>matchMedia('(prefers-reduced-motion: reduce)').matches||document.querySelector('.app.reduce')?0:240
 
 function Workspace({theme,initial,save,notes,open,actions}:Props){
   const flow=useReactFlow<Card>()
@@ -197,7 +197,6 @@ function Workspace({theme,initial,save,notes,open,actions}:Props){
       <Workflow size={38} strokeWidth={1.4}/>
       <h2>双击空白处，写下第一张卡片</h2>
       <p>拖动背景平移，滚轮缩放。拖动卡片边缘的圆点建立连线。</p>
-      <button onClick={()=>{commit(example());requestAnimationFrame(()=>requestAnimationFrame(fit))}}>试试「计算机组成」示例</button>
     </div>}
     <div className="zoomTools dock">
       <button title="放大" onClick={()=>flow.zoomIn({duration:duration()})}><Plus/></button>

@@ -4,24 +4,52 @@ const os=require('node:os')
 const {execFile}=require('node:child_process')
 const {randomUUID}=require('node:crypto')
 
-function launch(folder){
-  const command=process.platform==='win32'?'explorer.exe':process.platform==='darwin'?'open':'xdg-open'
-  return new Promise((resolve,reject)=>{
-    const child=execFile(command,[folder],{windowsHide:true},err=>{
-      // Explorer also returns 1 after delegating to an existing window.
-      if(err&&!(process.platform==='win32'&&err.code===1))reject(err)
-      else resolve()
-    })
-    child.once('error',reject)
-  })
+const execute=require('node:util').promisify(execFile)
+// Keep paths out of PowerShell source, including quotes and special characters.
+async function windowsFolder(folder){
+  const script=[
+    "$ErrorActionPreference='Stop'",
+    '[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)',
+    '$shell=New-Object -ComObject Shell.Application',
+    '$target=$env:NOTE_ONE_FOLDER',
+    'if(!$target){',
+    "  $choice=$shell.BrowseForFolder(0,'Note One',0x51,17)",
+    '  if($choice){[Console]::Write($choice.Self.Path)}',
+    '  exit 0',
+    '}',
+    '$shell.Open($target)',
+    'for($i=0;$i -lt 30;$i++){',
+    '  Start-Sleep -Milliseconds 150',
+    '  foreach($window in $shell.Windows()){',
+    '    try { $location=$window.Document.Folder.Self.Path } catch {continue}',
+    '    if($location -and $location.TrimEnd([char]92) -eq $target.TrimEnd([char]92)){',
+    '      $window.Visible=$true',
+    '      exit 0',
+    '    }',
+    '  }',
+    '}',
+    'exit 2'
+  ].join('\n')
+  const exe=path.join(process.env.SystemRoot,'System32','WindowsPowerShell','v1.0','powershell.exe')
+  const {stdout}=await execute(exe,['-NoProfile','-NonInteractive','-STA','-Command',script],
+    {windowsHide:true,env:{...process.env,NOTE_ONE_FOLDER:folder||''},timeout:folder?10000:180000})
+  return stdout.trim()
 }
 
-function localAPI({address='http://127.0.0.1:5186',directory=path.join(os.homedir(),'Note One','Backups'),open=launch}={}){
+async function launch(folder){
+  if(process.platform==='win32')return windowsFolder(folder)
+  await execute(process.platform==='darwin'?'open':'xdg-open',[folder],{timeout:10000})
+}
+
+function localAPI({address,directory=path.join(os.homedir(),'Note One','Backups'),open=launch,
+  pick=process.platform==='win32'?()=>windowsFolder():null}={}){
   return async (req,res,next)=>{
     if(!req.url.startsWith('/local/'))return next()
     const reply=(status,value)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(value))}
-    if(req.method!=='POST'||req.headers.host!==new URL(address).host||req.headers.origin!==address||
-      req.headers['content-type']!=='application/json'||req.headers['x-note-one']!=='desktop')return reply(403,{})
+    const port=address?new URL(address).port:req.socket.localPort
+    const host=req.headers.host
+    if(req.method!=='POST'||!['127.0.0.1:'+port,'localhost:'+port].includes(host)||req.headers.origin!=='http://'+host||
+      req.headers['content-type']?.split(';')[0].trim()!=='application/json'||req.headers['x-note-one']!=='desktop')return reply(403,{})
     const backup=req.url==='/local/backup'
     if(!backup&&req.url!=='/local/open')return reply(404,{})
     try{
@@ -43,8 +71,12 @@ function localAPI({address='http://127.0.0.1:5186',directory=path.join(os.homedi
       }
       let target=directory
       if(input.kind==='project')target=path.resolve(__dirname,'..')
-      else if(input.kind==='custom'){
-        target=input.path
+      else if(input.kind==='custom'||input.kind==='pick'){
+        if(input.kind==='pick'){
+          if(!pick)return reply(501,{})
+          target=await pick()
+          if(!target)return reply(200,{cancelled:true})
+        }else target=input.path
         if(typeof target!=='string'||!path.isAbsolute(target)||/^[\\/]{2}|[\x00-\x1f"]/.test(target)||
           (process.platform==='win32'&&!/^[a-z]:[\\/]/i.test(target)))return reply(400,{})
         target=await fs.realpath(target)
@@ -52,9 +84,10 @@ function localAPI({address='http://127.0.0.1:5186',directory=path.join(os.homedi
       }else if(input.kind==='backups')await fs.mkdir(directory,{recursive:true})
       else return reply(400,{})
       if(!(await fs.stat(target)).isDirectory())return reply(400,{})
-      await open(target)
-      return reply(200,{ok:true})
-    }catch{return reply(400,{})}
+      try{await open(target)}
+      catch{return reply(502,{error:'open',path:target})}
+      return reply(200,{ok:true,path:target})
+    }catch(e){return reply(400,{error:e.code==='ENOENT'?'missing':e.code==='EACCES'?'denied':'invalid'})}
   }
 }
 module.exports={localAPI}

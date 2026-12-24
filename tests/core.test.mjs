@@ -8,6 +8,17 @@ import {join} from 'node:path'
 import {defaults,indexEntries,project} from '../src/base/model.ts'
 import {tokens,formula,selectionFormula} from '../src/math/latex.ts'
 import {localAPI} from '../server/local.cjs'
+import {parseCSV,decodeCSV,csvBody} from '../src/csv.ts'
+
+test('CSV import preserves quoted cells, line breaks and leading zeros',()=>{
+  const rows=parseCSV('\uFEFF编号,标题,备注\r\n001,"文本, A","一\r\n二"\r\n002,"双""引号"\r\n')
+  assert.deepEqual(rows,[['编号','标题','备注'],['001','文本, A','一\n二'],['002','双"引号','']])
+  assert.equal(csvBody(rows,false)[0].content.headerRows,0)
+  assert.deepEqual(parseCSV('sep=;\na;b\n1;2'),[['a','b'],['1','2']])
+  assert.equal(decodeCSV(Uint8Array.from([0xd6,0xd0,0xce,0xc4]).buffer),'中文')
+  assert.throws(()=>parseCSV('a,b\n"broken'),/未闭合/)
+  assert.throws(()=>parseCSV('a,b\n'.repeat(3001)),/3000/)
+})
 
 test('Base indexes nested media, groups and filters, excluding trash',()=>{
   const note={id:'n',title:'测试',tags:'力学',folder:'课程',body:[{children:[{type:'image',props:{name:'X',url:'data:image/png;base64,abc'}}]}]}
@@ -43,7 +54,8 @@ test('local service opens the chosen directory and keeps backup files distinct',
   await once(server,'listening')
   t.after(async()=>{server.close();await rm(directory,{recursive:true,force:true})})
   const address='http://127.0.0.1:'+server.address().port
-  const api=localAPI({address,directory,open:p=>opened.push(p)})
+  let picked=directory
+  const api=localAPI({address,directory,pick:()=>picked,open:p=>opened.push(p)})
   const post=(action,payload,origin=address)=>fetch(address+'/local/'+action,{method:'POST',headers:{'content-type':'application/json','x-note-one':'desktop',origin},body:JSON.stringify(payload)})
   const backup={format:'note-one/1',notes:[{title:'测试'}]}
   const files=await Promise.all([1,2].map(async()=> (await (await post('backup',backup)).json()).name))
@@ -54,4 +66,9 @@ test('local service opens the chosen directory and keeps backup files distinct',
   assert.equal((await post('open',{kind:'custom',path:join(directory,files[0])})).status,400)
   assert.equal((await post('open',{kind:'backups'},'https://example.org')).status,403)
   assert.equal(opened.length,1)
+  const chosen=await post('open',{kind:'pick'})
+  assert.equal((await chosen.json()).path,opened[1])
+  picked=''
+  assert.deepEqual(await (await post('open',{kind:'pick'})).json(),{cancelled:true})
+  assert.equal(opened.length,2)
 })

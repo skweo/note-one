@@ -23,7 +23,7 @@
 .light .workspace .card.chosen{border-color:#499071;box-shadow:0 0 0 3px #49907122}
 .light .workspace :is(.cardText,.citation,.panel p,.blank,.counts){color:var(--hint)}
 .light .workspace .cardText::first-line,.light .workspace .blank h2{color:var(--fg)}
-.light .workspace :is(button:hover,.blank button){background:var(--chip);color:var(--accent)}
+.light .workspace button:hover{background:var(--chip);color:var(--accent)}
 .light .workspace .bar button:first-child,.light .workspace .citation b{color:var(--accent)}
 .light .workspace hr{background:var(--line)}
 .light .workspace .card textarea{color:var(--fg)}

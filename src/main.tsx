@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, lazy, Suspense } from 'react'
-import { Workflow,Table2,Sun,Moon,FolderSymlink } from 'lucide-react'
+import { Workflow,Table2,Sun,Moon,FolderSymlink,Settings } from 'lucide-react'
+import {PreferencesDialog,usePreferences} from './Preferences'
+import {ImportCSV} from './ImportCSV'
 import {Base} from './base/Base'
 import {defaults,titleOf} from './base/model'
 import {Folders} from './Folders'
@@ -22,11 +24,12 @@ import './motion.css'
 import './theme.css'
 import {EmojiMenu} from './editor/Emoji'
 import './editor/editor.css'
+import './preferences.css'
 
 const root=createRoot(document.getElementById('root')!)
 type Theme='light'|'dark'
 const time=(n:Note)=>new Date(n.updated).toLocaleString('zh-CN',{month:'long',day:'numeric',hour:'2-digit',minute:'2-digit'})
-type Modal='搜索笔记'|'我的收藏'|'回收站'|'新建笔记本'|'移动到笔记本'|'备份与导入'|'本地文件夹'|null
+type Modal='设置'|'搜索笔记'|'我的收藏'|'回收站'|'新建笔记本'|'移动到笔记本'|'备份与导入'|'本地文件夹'|null
 
 async function uploadFile(file:File):Promise<string>{
   return new Promise((resolve,reject)=>{
@@ -58,7 +61,7 @@ function Sheet({note,patch,api,focusTitle,theme}:{theme:Theme,note:Note,patch:(p
           editor.focus()
         }
       }}/>
-    <div className="meta"><Clock3 size={15}/>最后编辑于 {time(note)}<span>·</span><BookOpen size={15}/>{note.folder}<DividerButton editor={editor}/><FormulaButton editor={editor}/></div>
+    <div className="meta"><span className="timestamp"><Clock3 size={15}/>最后编辑于 {time(note)} ·</span><BookOpen size={15}/>{note.folder}<DividerButton editor={editor}/><FormulaButton editor={editor}/></div>
     <BlockNoteView editor={editor} theme={theme} formattingToolbar={false} emojiPicker={false} onChange={()=>patch({body:editor.document})}>
       <EmojiMenu/>
       <FormattingToolbarController formattingToolbar={SelectionToolbar}/>
@@ -67,7 +70,8 @@ function Sheet({note,patch,api,focusTitle,theme}:{theme:Theme,note:Note,patch:(p
 }
 
 function App({initial}:{initial:Note[]}){
-  const [theme,setTheme]=useState<Theme>(()=>localStorage.getItem('theme')==='dark'||(!localStorage.getItem('theme')&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light')
+  const settings=usePreferences()
+  const {theme}=settings
   const [notes,setNotes]=useState(initial)
   const live=useRef(initial)
   const [id,setId]=useState(()=>initial.find(n=>!n.trash&&n.id===localStorage.getItem('current'))?.id||initial.find(n=>!n.trash)?.id)
@@ -150,7 +154,7 @@ function App({initial}:{initial:Note[]}){
       setNotes(live.current)
       select(imported.find(n=>!n.trash)||current)
       notify('已导入 '+imported.length+' 篇笔记')
-    }catch{notify('无法导入，请检查备份格式与浏览器剩余空间')}
+    }catch{show(null);notify('无法导入，请检查备份格式与浏览器剩余空间')}
   }
 
   useEffect(()=>{
@@ -163,7 +167,9 @@ function App({initial}:{initial:Note[]}){
     function keyboard(e:KeyboardEvent){
       if(e.isComposing)return
       if(e.key==='Escape'){show(null);return}
+      if(modal)return
       if(e.ctrlKey||e.metaKey){
+        if(e.key===','){e.preventDefault();show('设置')}
         if(e.key.toLowerCase()==='k'&&!window.getSelection()?.toString()){e.preventDefault();show('搜索笔记')}
         if(e.altKey&&e.code==='KeyN'){e.preventDefault();add()}
       }
@@ -185,7 +191,7 @@ function App({initial}:{initial:Note[]}){
     modal==='搜索笔记'?active.filter(n=>!query||[n.title,n.folder,n.tags,extractText(n.body),n.board?.nodes.map(c=>c.data.text).join(' ')].join(' ').toLowerCase().includes(query.trim().toLowerCase())):[]
   const searchDialog=modal==='搜索笔记'
   const folderDialog=modal==='移动到笔记本'||modal==='新建笔记本'
-  return <div className={'app '+theme+(current?.board?' drawing':'')+(hidden?' compact':'')}>
+  return <div className={'app '+theme+' '+settings.classes+(current?.board?' drawing':'')+(hidden?' compact':'')}>
     <div className="sidebar" inert={hidden}><aside>
       <div className="brand"><img width="32" src="/mark.svg"/>Note One</div>
       <button className="new" onClick={()=>add()}><Plus/>新建笔记<kbd>Ctrl Alt N</kbd></button>
@@ -209,6 +215,7 @@ function App({initial}:{initial:Note[]}){
         </div>
       })}</nav>
       <footer>
+        <button onClick={()=>show('设置')}><Settings/>设置<kbd>Ctrl ,</kbd></button>
         <button onClick={()=>show('本地文件夹')}><FolderSymlink/>本地文件夹</button>
         <button onClick={()=>show('回收站')}><Trash2/>回收站</button>
         <button onClick={()=>show('备份与导入')}><Database/>备份与导入</button>
@@ -222,8 +229,7 @@ function App({initial}:{initial:Note[]}){
         {failed?<button className="error" onClick={()=>show('备份与导入')}>保存失败，请导出备份</button>:current&&<small>{saving?'保存中…':<><Check/>已保存到本机</>}</small>}
         <button title={theme==='dark'?'切换到亮色':'切换到暗色'} onClick={()=>{
           const next=theme==='light'?'dark':'light'
-          localStorage.setItem('theme',next)
-          setTheme(next)
+          settings.update('theme',next==='dark'?2:1)
         }}>{theme==='dark'?<Sun/>:<Moon/>}</button>
         {current&&<>
           {!current.base&&<><button title={current.board?'撤销画布操作':'撤销正文编辑 (Ctrl Z)'} onClick={()=>(current.board?boardActions:api).current?.undo()}><Undo2/></button>
@@ -255,15 +261,23 @@ function App({initial}:{initial:Note[]}){
           <div className="empty"><BookOpen/><p>还没有笔记</p><button className="new" onClick={()=>add()}>写第一篇笔记</button></div>}
       </div>
     </main>
-    {modal&&<div className="overlay" onMouseDown={e=>{if(e.target===e.currentTarget)show(null)}}>
-      <section role="dialog" aria-modal="true" aria-label={modal}>
-        <div className="modalHead">{modal}<button title="关闭" onClick={()=>show(null)}><X/></button></div>
-        {modal==='本地文件夹'?<Folders notes={notes}/>:modal==='备份与导入'?<>
+    {modal==='设置'||modal==='本地文件夹'||modal==='备份与导入'?
+      <PreferencesDialog initial={modal} settings={settings} close={()=>show(null)}
+        folders={<Folders notes={notes}/>} transfer={<>
           <p>笔记存放在当前浏览器。清理网站数据或更换电脑前，请先导出备份。备份包含全部笔记和回收站内容。</p>
           <button className="new" onClick={()=>{download('Note-One-'+Date.now()+'.json',JSON.stringify({format:'note-one/1',notes:live.current}));show(null)}}><Download/>导出全部笔记 (.json)</button>
           <button onClick={()=>file.current?.click()}><Upload/>导入备份为副本</button>
           <input type="file" accept=".json" hidden ref={file} onChange={e=>{const f=e.target.files?.[0];if(f)void restore(f);e.target.value=''}}/>
-        </>:<>
+          <ImportCSV folder={current?.folder||'我的笔记'} save={async note=>{
+            await save(note)
+            live.current=[note,...live.current]
+            setNotes(live.current)
+            select(note)
+            notify('已导入 CSV 表格')
+          }}/>
+        </>}/>:modal&&<div className="overlay" onMouseDown={e=>{if(e.target===e.currentTarget)show(null)}}>
+      <section role="dialog" aria-modal="true" aria-label={modal}>
+        <div className="modalHead">{modal}<button title="关闭" onClick={()=>show(null)}><X/></button></div>
           {(searchDialog||folderDialog)&&<form onSubmit={e=>{
             e.preventDefault()
             if(searchDialog&&results[0])select(results[0])
@@ -282,7 +296,6 @@ function App({initial}:{initial:Note[]}){
             select(n)
           }}>{n.base?<Table2/>:n.board?<Workflow/>:<FileText/>}<span>{titleOf(n)}</span><small>{n.folder}</small>{n.trash&&<><ArchiveRestore/>恢复</>}</button>)}
           {!results.length&&!folderDialog&&<p>{searchDialog?'没有匹配的笔记':modal==='回收站'?'回收站是空的':'点击笔记右上角的星标即可收藏'}</p>}
-        </>}
       </section>
     </div>}
     {msg&&<div className="toast" role="status">{msg}</div>}

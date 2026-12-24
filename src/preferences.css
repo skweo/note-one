@@ -1,0 +1,50 @@
+.prefs{width:min(90vw,1400px);height:90dvh;padding:0;max-width:none;max-height:none;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 80px #07140f40;overflow:hidden;font:inherit}
+.prefs[open]{display:grid;grid-template-columns:clamp(208px,18vw,278px) minmax(0,1fr);animation:appear .18s var(--ease)}
+.prefs::backdrop{background:#09130f70}
+.dark .prefs::backdrop{background:#000a}
+.pref-nav{background:var(--surface);padding:14px 12px;overflow-y:auto;border-right:1px solid var(--line)}
+.pref-nav label{display:flex;align-items:center;gap:9px;border:1px solid var(--line);padding:7px 10px;color:var(--hint);background:var(--bg);border-radius:8px}
+.pref-nav label:focus-within{border-color:var(--accent)}
+.app .pref-nav input{min-width:0;width:100%;font:inherit;outline:0;border:0;background:transparent;color:inherit}
+.pref-nav small{display:block;margin:25px 10px 8px;font-size:12px;color:var(--hint)}
+.prefs button{display:flex;align-items:center;gap:10px;font:inherit;cursor:pointer;color:inherit;background:none;border:none;border-radius:7px;padding:9px 11px;text-align:left}
+.prefs button svg{height:18px;width:18px;flex:none;stroke-width:1.75}
+.prefs button:hover{background:var(--hover)}
+.prefs button:disabled{cursor:default}
+.pref-nav button{width:100%;margin:2px 0;color:var(--hint)}
+.pref-nav button[aria-current]{background:var(--chip);color:var(--accent);font-weight:600}
+.prefs .pref-close{position:absolute;right:16px;top:13px;padding:6px;border-radius:50%;color:var(--hint);background:var(--surface)}
+.pref-pane{overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable both-edges}
+.pref-content{width:min(78%,790px);margin:clamp(32px,5vh,70px) auto 74px;font-size:15px}
+.pref-content h1{font-size:28px;letter-spacing:-.5px;margin:0 0 6px}
+.pref-content p{font-size:14px;color:var(--hint);margin:4px 0;line-height:1.6;overflow-wrap:anywhere}
+.pref-content h2{margin:38px 0 10px;padding-bottom:13px;font-size:18px;border-bottom:1px solid var(--line)}
+.pref-row{display:flex;align-items:center;justify-content:space-between;gap:22px;min-height:60px;padding:12px 0}
+.pref-row select{background:var(--bg);color:var(--fg);font:inherit;font-size:14px;border:1px solid var(--line);border-radius:7px;padding:6px 10px;cursor:pointer}
+.pref-row [role=switch]{width:35px;flex:none;background:var(--hint);padding:3px;border-radius:12px}
+.pref-row [role=switch][aria-checked=true]{background:var(--ink)}
+.pref-row [role=switch]:hover{outline:2px solid var(--thumb)}
+.pref-row i{display:block;border-radius:50%;width:15px;height:15px;background:#fff;transition:transform .16s}
+.pref-row [aria-checked=true] i{transform:translateX(14px)}
+.prefs .places p,.pref-content>p+button{margin:16px 0}
+.prefs .place span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prefs .places [role=status]{margin-top:14px}
+.csv-import{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.csv-preview{overflow:auto;max-height:220px;margin:14px 0}
+.csv-preview table{border-collapse:collapse;font-size:14px;min-width:100%;text-align:left}
+.csv-preview :is(td,th){padding:8px 12px;border:1px solid var(--line);max-width:300px;min-width:90px;white-space:pre-wrap;overflow-wrap:anywhere}
+.csv-preview th{background:var(--surface)}
+.csv-import label{font-size:14px;accent-color:var(--ink)}
+.csv-import p[role=alert]{color:light-dark(#ad3434,#ffb3ac)}
+.csv-import button.new{margin-top:14px}
+.meta .timestamp{display:flex;align-items:center;gap:8px}
+.no-stamps .timestamp{display:none}
+.wide article{width:calc(100% - 146px)}
+.large-text article .bn-editor{font-size:18px}
+.small-text article .bn-editor{font-size:14px}
+.dense .sidebar :is(.doc,.folder button){height:29px;margin-block:0}
+.reduce *,.reduce *:before,.reduce *:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+.app.contrast{--hint:light-dark(#31443a,#d6e6db);--line:light-dark(#85968c,#7c9589);--fg:light-dark(#111b14,#fff)}
+@media(prefers-contrast:more){.app.auto-contrast{--hint:light-dark(#31443a,#d6e6db);--line:light-dark(#85968c,#7c9589);--fg:light-dark(#111b14,#fff)}}
+@media(max-width:1100px){.pref-content{width:85%}}
+@media(max-height:670px){.app .sidebar footer button{height:30px}.app .sidebar .brand{margin:8px}.app .sidebar .section{margin-top:6px}}

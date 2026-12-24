@@ -3,10 +3,17 @@ import {FolderOpen,FolderPlus,Archive,CodeXml,X} from 'lucide-react'
 import type { Note } from './storage'
 
 async function local(action:string,payload:unknown){
+  const unavailable='请双击 Note One.cmd 启动本地服务，再从打开的页面重试。'
   const res=await fetch('/local/'+action,{method:'POST',headers:{'Content-Type':'application/json','X-Note-One':'desktop'},body:JSON.stringify(payload)})
+    .catch(()=>{throw Error(unavailable)})
   if(res.status===413)throw Error('备份超过 128 MB，请使用「备份与导入」下载。')
-  if(!res.ok)throw Error(res.status===400?'请检查文件夹路径和读写权限。':'请重新启动 Note One 本地服务。')
-  return res.json()
+  const data=await res.json().catch(()=>null)
+  if(res.status===501)throw Error('当前系统请直接粘贴本地文件夹路径。')
+  if(res.status===502)throw Error('未能确认文件夹已打开。可复制路径到资源管理器查看。'+(data?.path||''))
+  if(data?.error==='missing')throw Error('找不到这个文件夹，请检查路径是否正确。')
+  if(data?.error==='denied')throw Error('没有访问权限，请选择其他文件夹。')
+  if(!res.ok||!data)throw Error(res.status===400?'请选择本机磁盘上已存在的文件夹。':unavailable)
+  return data
 }
 
 export function Folders({notes}:{notes:Note[]}){
@@ -26,9 +33,15 @@ export function Folders({notes}:{notes:Note[]}){
         const data=await local('backup',{format:'note-one/1',notes})
         setMessage('已写入备份目录 · '+data.name)
       }else{
-        await local('open',{kind,path})
-        if(path&&!paths.includes(path)){pin([...paths,path]);setInput('')}
-        setMessage('已请求系统打开文件夹')
+        if(kind==='pick')setMessage('请在系统窗口中选择文件夹…')
+        const result=await local('open',{kind,path})
+        if(result.cancelled){setMessage('已取消选择');return}
+        const folder=result.path||path
+        if(folder&&(kind==='custom'||kind==='pick')){
+          if(!paths.includes(folder))pin([...paths,folder])
+          setInput('')
+        }
+        setMessage('已打开 '+(folder||'文件夹'))
       }
     }catch(e){setMessage(e instanceof Error?e.message:'打开失败')}
     finally{setBusy(false)}
@@ -38,6 +51,7 @@ export function Folders({notes}:{notes:Note[]}){
     <button disabled={busy} onClick={()=>perform('save')}><Archive/>将全部笔记备份到此文件夹</button>
     <button disabled={busy} onClick={()=>perform('project')}><CodeXml/>打开项目文件夹</button>
     <p>笔记自动保存在浏览器中。手动备份会在用户主目录下的 Note One / Backups 中新建 JSON 文件。</p>
+    {/Win/i.test(navigator.platform)&&<button disabled={busy} onClick={()=>perform('pick')}><FolderPlus/>选择本地文件夹并固定</button>}
     {paths.map(p=><div className="place" key={p}>
       <button disabled={busy} onClick={()=>perform('custom',p)} title={p}><FolderOpen/><span>{p}</span></button>
       <button title="移除快捷方式" onClick={()=>pin(paths.filter(x=>x!==p))}><X/></button>

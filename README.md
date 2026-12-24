@@ -47,11 +47,17 @@ npm start
 | [![亮色公式编辑器](docs/screenshots/editor.png)](docs/screenshots/editor.png) | [![亮色画布](docs/screenshots/canvas.png)](docs/screenshots/canvas.png) |
 | [![暗色公式编辑器](docs/screenshots/editor-dark.png)](docs/screenshots/editor-dark.png) | [![暗色画布](docs/screenshots/canvas-dark.png)](docs/screenshots/canvas-dark.png) |
 
+## 设置和 CSV 导入
+
+点左下角「设置」或按 `Ctrl + ,`，可搜索并调整主题、高对比度、过渡动画、正文字号、页面宽度、编辑时间和侧边栏间距。设置保存在当前浏览器中。
+
+在「备份与导入」选择「导入 CSV」，预览前 5 行并确认首行是否作为表头。确认后会在当前笔记本新建一篇以文件名命名的可编辑表格笔记。导入时保留前导零和单元格换行。支持 UTF-8、带 BOM 的 UTF-16、GBK 及逗号、分号、制表符分隔。单文件上限为 5 MB、3000 行、100 列和 2 万个单元格。
+
 ## 数据放在哪里
 
 笔记、画布、Base 和附件自动保存到当前浏览器的 IndexedDB。更换浏览器、用户配置或访问地址会打开不同的数据空间。清理站点数据前请先备份。
 
-- 「本地文件夹」可以打开项目目录和备份目录。粘贴现有文件夹的绝对路径，点「打开并固定」，下次可一键跳转。快捷方式只留在当前浏览器，不包含在笔记备份中。
+- 「本地文件夹」可以打开项目目录和备份目录。Windows 可点「选择本地文件夹并固定」，也可以粘贴本机已有目录的绝对路径，再点「打开并固定」。快捷方式只留在当前浏览器，不包含在笔记备份中。
 - 「将全部笔记备份到此文件夹」在用户主目录的 `Note One/Backups` 下新建一份 JSON，包含回收站。每次生成新文件。超过 128 MB 时用「备份与导入」下载。备份是明文，请保存在可信的位置。
 - 用「备份与导入」选择可信的 JSON 可将内容作为副本恢复。单篇笔记还可导出 Markdown，完整迁移请用 JSON。
 - 本地目录操作依赖随项目提供的服务。仅静态托管前端时使用浏览器下载与导入。Windows 是主要测试环境。
@@ -62,6 +68,9 @@ npm start
 src/
   main.tsx          应用入口、导航与区块编辑器
   storage.ts        本地存储和备份导入
+  Preferences.tsx   设置窗口与本机偏好
+  ImportCSV.tsx     CSV 文件预览和导入
+  csv.ts            字符编码、分隔符识别和表格转换
   folding.ts        章节折叠
   base/             表格、卡片视图和索引
   editor/           代码高亮、选区工具栏、分割线与表情面板
