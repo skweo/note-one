@@ -2,7 +2,7 @@ import type { BlockNoteEditor } from '@blocknote/core'
 import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import type { Node } from '@tiptap/pm/model'
-import { useLayoutEffect, useRef } from 'react'
+import { useCallback, useLayoutEffect, useRef } from 'react'
 
 const key=new PluginKey<DecorationSet>('outlineFold')
 
@@ -63,26 +63,6 @@ export function useFolding(editor:BlockNoteEditor,initial:string[],save:(ids:str
       if(doc.firstChild)group(doc.firstChild,1)
       return DecorationSet.create(doc,marks)
     }
-    // Expand before BlockNote's Enter keymap splits the heading. Otherwise
-    // the new paragraph is hidden and the browser restores the old caret.
-    const view=editor.prosemirrorView
-    function expandOnEnter(event:KeyboardEvent){
-      if(event.key!=='Enter'||event.defaultPrevented||event.isComposing||event.keyCode===229||
-        view.composing||event.ctrlKey||event.altKey||event.metaKey)return
-      const {$from,empty}=view.state.selection
-      if($from.parent.type.name!=='heading'||!closed.current.delete($from.node(-1).attrs.id))return
-      const tr=view.state.tr.setMeta(key,true)
-      if(empty&&!event.shiftKey&&$from.parentOffset===$from.parent.content.size){
-        const {schema}=view.state
-        const pos=$from.after($from.depth-1)
-        tr.insert(pos,schema.nodes.blockContainer.create({id:crypto.randomUUID()},schema.nodes.paragraph.create()))
-        tr.setSelection(TextSelection.create(tr.doc,pos+2))
-        event.preventDefault()
-        event.stopImmediatePropagation()
-      }else tr.setMeta('addToHistory',false)
-      view.dispatch(tr.scrollIntoView())
-      persist.current([...closed.current])
-    }
     const plugin=new Plugin<DecorationSet>({
       key,
       state:{
@@ -104,10 +84,14 @@ export function useFolding(editor:BlockNoteEditor,initial:string[],save:(ids:str
       }
     })
     editor._tiptapEditor.registerPlugin(plugin)
-    view.dom.addEventListener('keydown',expandOnEnter,true)
     return ()=>{
-      view.dom.removeEventListener('keydown',expandOnEnter,true)
       if(!editor._tiptapEditor.isDestroyed)editor._tiptapEditor.unregisterPlugin(key)
     }
+  },[editor])
+  return useCallback((id:string)=>{
+    if(!closed.current.delete(id))return
+    const view=editor.prosemirrorView
+    view.dispatch(view.state.tr.setMeta(key,true).setMeta('addToHistory',false))
+    persist.current([...closed.current])
   },[editor])
 }

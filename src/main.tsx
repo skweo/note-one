@@ -13,7 +13,7 @@ import { BlockNoteView } from '@blocknote/mantine'
 import { FormattingToolbarController, useCreateBlockNote } from '@blocknote/react'
 import {schema,highlight} from './editor/code'
 import {BlockSelection} from './editor/BlockSelection'
-import {InsertMenu} from './editor/InsertMenu'
+import {BlockControls,InsertMenu} from './editor/InsertMenu'
 import {SelectionToolbar} from './editor/Tools'
 import { zh } from '@blocknote/core/locales'
 import type { BlockNoteEditor } from '@blocknote/core'
@@ -51,7 +51,7 @@ function Sheet({note,patch,api,focusTitle,theme}:{theme:Theme,note:Note,patch:(p
   const [formulaOpen,setFormulaOpen]=useState(false)
   const openFormula=useCallback(()=>setFormulaOpen(true),[])
   useMath(editor)
-  useFolding(editor,note.folded||[],folded=>patch({folded,body:editor.document}))
+  const expand=useFolding(editor,note.folded||[],folded=>patch({folded,body:editor.document}))
   useEffect(()=>{
     api.current=editor
     return ()=>{api.current=null}
@@ -69,8 +69,9 @@ function Sheet({note,patch,api,focusTitle,theme}:{theme:Theme,note:Note,patch:(p
       }}/>
     <div className="meta"><span className="timestamp"><Clock3 size={15}/>最后编辑于 {time(note)} ·</span><BookOpen size={15}/>{note.folder}</div>
     {formulaOpen&&<FormulaDialog editor={editor} close={()=>setFormulaOpen(false)}/>}
-    <BlockNoteView slashMenu={false} editor={editor} theme={theme} formattingToolbar={false} emojiPicker={false} onChange={()=>patch({body:editor.document})}>
-      <InsertMenu openFormula={openFormula}/>
+    <BlockNoteView sideMenu={false} slashMenu={false} editor={editor} theme={theme} formattingToolbar={false} emojiPicker={false} onChange={()=>patch({body:editor.document})}>
+      <BlockControls expand={expand}/>
+      <InsertMenu expand={expand} openFormula={openFormula}/>
       <EmojiMenu/>
       <FormattingToolbarController formattingToolbar={SelectionToolbar}/>
     </BlockNoteView>

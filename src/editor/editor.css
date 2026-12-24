@@ -74,3 +74,17 @@ article .bn-editor .block-picked{background:rgba(74,151,255,.19);border-radius:4
 .picked-tools button:hover{background:var(--surface);color:var(--accent)}
 .picked-tools .picked-grip{cursor:grab;color:var(--accent);background:var(--chip)}
 .picked-tools svg{width:16px;height:16px}
+
+/* Show a presentational hint only on the focused empty paragraph. */
+article .bn-editor [data-content-type=paragraph].bn-has-placeholder{
+  --bn-placeholder:""!important
+}
+article .bn-editor:focus .active-blank[data-content-type=paragraph]>.bn-inline-content::before{
+  content:"按 / 插入区块";
+  pointer-events:none;
+  user-select:none;
+  position:absolute;
+  color:color-mix(in srgb,var(--hint) 78%,transparent);
+  font:inherit;
+  font-style:normal
+}
