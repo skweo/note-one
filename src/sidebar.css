@@ -2,7 +2,7 @@
 .app .sidebar{flex:none}
 .side-resize{position:relative;flex:0 0 10px;margin:0 -5px;z-index:10;cursor:col-resize;touch-action:none;user-select:none;outline:none}
 .side-resize::before{content:"";position:absolute;inset:0 4px 0 3px;background:transparent;transition:background .12s}
-.side-resize:is(:hover,:focus-visible)::before{background:color-mix(in srgb,var(--hint) 44%,transparent)}
+.side-resize:is(:hover,:focus-visible)::before{background:color-mix(in srgb,var(--accent) 48%,transparent)}
 .side-hint{position:absolute;left:20px;transform:translateY(-50%);pointer-events:none;white-space:nowrap;border-radius:8px;padding:7px 11px;background:var(--surface);color:var(--hint);border:1px solid var(--line);box-shadow:0 3px 12px #0002;font-size:14px;line-height:1.55;visibility:hidden;opacity:0}
 .side-hint b{color:var(--fg);font-weight:550}
 .app:not(.resizing-side) .side-resize:is(:hover,:focus-visible) .side-hint{visibility:visible;opacity:1;transition:opacity .12s .35s}
@@ -14,10 +14,10 @@
 .doc-row{display:flex;align-items:center;position:relative;border-radius:8px;min-width:0}
 .doc-row[draggable=true]{cursor:grab}
 .doc-row[draggable=true]:active{cursor:grabbing}
-.doc-row.dragging,.group.dragging{opacity:.45}
+.doc-row.dragging,.group.dragging{opacity:.45;scale:.985}
 .group .folder[draggable=true]{cursor:grab}
 .group .folder[draggable=true]:active{cursor:grabbing}
-.group.drop-target>.folder,.doc-row.drop-target{outline:1px dashed var(--accent);outline-offset:-1px;background:var(--chip)}
+.group.drop-target>.folder,.doc-row.drop-target{outline:1px dashed var(--accent);outline-offset:-1px;background:var(--chip);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 10%,transparent)}
 .app .doc-row .doc{flex:1;min-width:0;width:100%;padding-right:9px}
 .app .doc-row.pinned .doc{padding-right:61px}
 .app .doc-row:is(:hover,:focus-within,.current) .doc{padding-right:61px}

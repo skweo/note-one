@@ -12,14 +12,15 @@
 .prefs button:hover{background:var(--hover)}
 .prefs button:disabled{cursor:default}
 .pref-nav button{width:100%;margin:2px 0;color:var(--hint)}
-.pref-nav button[aria-current]{background:var(--chip);color:var(--accent);font-weight:600}
+.pref-nav button[aria-current]{background:var(--chip);color:var(--accent);font-weight:600;box-shadow:inset 3px 0 0 var(--accent)}
 .prefs .pref-close{position:absolute;right:16px;top:13px;padding:6px;border-radius:50%;color:var(--hint);background:var(--surface)}
 .pref-pane{overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable both-edges}
 .pref-content{width:min(78%,790px);margin:clamp(32px,5vh,70px) auto 74px;font-size:15px}
 .pref-content h1{font-size:28px;letter-spacing:-.5px;margin:0 0 6px}
 .pref-content p{font-size:14px;color:var(--hint);margin:4px 0;line-height:1.6;overflow-wrap:anywhere}
 .pref-content h2{margin:38px 0 10px;padding-bottom:13px;font-size:18px;border-bottom:1px solid var(--line)}
-.pref-row{display:flex;align-items:center;justify-content:space-between;gap:22px;min-height:60px;padding:12px 0}
+.pref-row{display:flex;align-items:center;justify-content:space-between;gap:22px;min-height:60px;padding:12px 0;transition:background-color var(--dur-fast,120ms),translate var(--dur-fast,120ms)}
+.pref-row:hover{background:color-mix(in srgb,var(--surface) 70%,transparent);translate:4px 0}
 .pref-row select{background:var(--bg);color:var(--fg);font:inherit;font-size:14px;border:1px solid var(--line);border-radius:7px;padding:6px 10px;cursor:pointer}
 .pref-row [role=switch]{width:35px;flex:none;background:var(--hint);padding:3px;border-radius:12px}
 .pref-row [role=switch][aria-checked=true]{background:var(--ink)}

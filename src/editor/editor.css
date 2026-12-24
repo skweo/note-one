@@ -23,6 +23,15 @@ article [data-content-type=divider] hr{
   border:0;border-top:1px solid color-mix(in srgb,var(--hint) 42%,transparent);
   margin:12px 0
 }
+article .bn-toolbar-button,
+article .bn-side-menu-button,
+article .bn-formatting-toolbar button,
+article .bn-suggestion-menu button{transition:background-color var(--dur-fast,120ms),color var(--dur-fast,120ms),translate var(--dur-fast,120ms),scale var(--dur-fast,120ms)}
+article .bn-toolbar-button:hover,
+article .bn-side-menu-button:hover,
+article .bn-formatting-toolbar button:hover{translate:0 -1px}
+article .bn-toolbar-button:hover svg,
+article .bn-side-menu-button:hover svg{rotate:-4deg}
 article .bn-block-content[data-content-type=codeBlock]{
   margin-block:6px;position:relative;padding:0;border-radius:10px;
   background:var(--surface);color:var(--fg);border:1px solid var(--line)
@@ -61,6 +70,7 @@ article .bn-block-content[data-content-type=codeBlock]>div>select>option{color:v
 .emoji-quick{border-top:1px solid var(--panel-line);padding:7px 9px;gap:2px}
 .emoji-quick button{flex:1;height:34px}
 .emoji-panel button:is(:hover,:focus-visible,.selected,[aria-pressed=true]){color:var(--panel-accent);background:var(--panel-chip)}
+.emoji-panel button:hover{scale:1.08}
 .emoji-list:has(button:hover) .selected:not(:hover){background:transparent}
 article .bn-editor :is(code,[data-style-type=code]):not(pre *){background:color-mix(in srgb,var(--hint) 12%,transparent);color:#bc4548;padding:.14em .35em;border-radius:4px;font: .9em/1.6 Consolas,monospace;box-decoration-break:clone}
 .dark article .bn-editor :is(code,[data-style-type=code]):not(pre *){color:#ff938b}
@@ -79,7 +89,7 @@ article .bn-editor .block-picked{background:rgba(74,151,255,.19);border-radius:4
 .pick-box{pointer-events:none;position:fixed;z-index:1000;background:#4597ef20;border:1px solid #4996eb99;border-radius:2px}
 .picked-tools:not([hidden]){display:flex;position:fixed;bottom:32px;left:50%;transform:translateX(-50%);align-items:center;gap:3px;border:1px solid var(--line);border-radius:12px;padding:5px;background:var(--bg);box-shadow:0 5px 25px #0002;z-index:1050;white-space:nowrap}
 .picked-tools button{border:0;display:flex;align-items:center;gap:6px;color:var(--fg);background:none;font-size:13px;cursor:pointer;padding:9px;border-radius:7px}
-.picked-tools button:hover{background:var(--surface);color:var(--accent)}
+.picked-tools button:hover{background:var(--surface);color:var(--accent);translate:0 -1px}
 .picked-tools .picked-grip{cursor:grab;color:var(--accent);background:var(--chip)}
 .picked-tools svg{width:16px;height:16px}
 

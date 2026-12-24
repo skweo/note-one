@@ -2,7 +2,8 @@
 .view-tabs{display:flex;align-items:center;gap:5px;overflow:auto;padding-bottom:8px}
 .base .view-tabs button{flex-shrink:0;color:var(--hint);font-weight:500;border-radius:8px}
 .view-tabs span{overflow:hidden;text-overflow:ellipsis;max-width:190px}
-.base .view-tabs [aria-selected=true]{background:var(--chip);color:var(--accent);font-weight:600}
+.base .view-tabs [aria-selected=true]{background:var(--chip);color:var(--accent);font-weight:600;box-shadow:inset 0 -2px 0 var(--accent)}
+.base .view-tabs button:hover{translate:0 -1px}
 .base .tools{padding:4px 0 10px}
 .base .tools>button{font-size:13px;padding:7px 9px}
 .view-shade{position:fixed;z-index:1500;inset:0;background:#11191626;display:flex;justify-content:flex-end}

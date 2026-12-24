@@ -2,14 +2,14 @@
 :root{font-family:Inter,"Segoe UI","Microsoft YaHei UI","PingFang SC",sans-serif;color:#242d29;background:white;--ink:#245e49;--muted:#838b86;--line:#e7ebe7;--hover:#edf0ec}
 .app{display:flex;height:100dvh;min-width:800px;font-size:14px;line-height:1.5}
 .app :where(aside,header,section,.empty) button{font:inherit;border:none;background:none;color:inherit;cursor:pointer;display:flex;align-items:center;gap:11px;padding:0 12px;height:38px;border-radius:7px;white-space:nowrap;text-align:left}
-.app :where(aside,header,section,.empty) button:hover{background:var(--hover)}
+.app :where(aside,header,section,.empty) button:hover{background:var(--hover);translate:0 -1px}
 .app :where(aside,header,section,.empty,.meta) svg{flex:none;width:18px;height:18px;stroke-width:1.7}
 .app button:focus-visible{outline:2px solid #4b9980}
 .app :where(aside,section) button{width:100%}
 .app button.new{background:var(--ink);color:#fff;font-weight:500}
-.app button.new:hover{background:#174735}
+.app button.new:hover{background:#174735;box-shadow:0 5px 14px #17473526}
 .app button:disabled{opacity:.5}
-aside{width:clamp(236px,19.2vw,288px);flex:none;display:flex;flex-direction:column;padding:0 15px 14px;background:#f7f8f5;border-right:1px solid var(--line);color:#474e4a}
+aside{width:clamp(236px,19.2vw,288px);flex:none;display:flex;flex-direction:column;padding:0 15px 14px;background:linear-gradient(180deg,color-mix(in srgb,var(--surface) 92%,var(--accent) 8%),var(--surface) 150px);border-right:1px solid var(--line);color:#474e4a}
 .brand{display:flex;align-items:center;gap:10px;font-weight:680;font-size:21px;letter-spacing:-.8px;color:#25352e;margin:24px 9px 27px;padding-left:38px}
 aside>.new{margin-bottom:12px;height:41px}
 kbd,small{font:12px "Segoe UI","Microsoft YaHei UI",sans-serif;margin-left:auto;color:var(--muted)}
@@ -27,18 +27,18 @@ nav{overflow:auto;flex:1}
 .folder button:first-child svg:first-child{width:14px;color:#8c958e}
 .folder button:first-child svg+svg{color:var(--tone);fill:color-mix(in srgb,var(--tone) 14%, transparent);width:19px;height:19px}
 .app .folder button+button{opacity:0;flex:none;color:var(--muted)}
-.folder:hover button+button,.folder button+button:focus-visible{opacity:1}
+.folder:hover button+button,.folder button+button:focus-visible{opacity:1;translate:0 -1px}
 .app .doc{padding-left:32px;gap:9px;margin:2px 0;height:36px;font-size:13.5px}
 .doc svg{width:16px!important;color:#8b958e}
-.app .doc.active,.app .doc.active:hover{background:#e1ede5;color:#20583f;font-weight:600}
+.app .doc.active,.app .doc.active:hover{background:#e1ede5;color:#20583f;font-weight:600;box-shadow:inset 3px 0 0 var(--accent)}
 .doc.active svg{color:#37745b}
 .app :where(aside,header,section) button span,.crumb>*:not(svg){white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 footer{padding-top:12px;border-top:1px solid #e3e8e3;color:#646c66}
 main{min-width:0;flex:1;display:flex;flex-direction:column}
 .sidebar-toggle{position:fixed;left:10px;top:10px;z-index:60;width:32px;height:32px;display:flex;align-items:center;justify-content:center;padding:0;border:1px solid transparent;border-radius:7px;background:transparent;color:var(--hint);cursor:pointer}
-.sidebar-toggle:hover{background:var(--hover);color:var(--fg)}
+.sidebar-toggle:hover{background:var(--hover);color:var(--fg);translate:0 -1px}
 .sidebar-toggle svg{width:17px;height:17px;stroke-width:1.8}
-header{display:flex;align-items:center;gap:5px;padding:0 26px 0 22px;min-height:62px;border-bottom:1px solid #eff1ed;color:#5c655f}
+header{display:flex;align-items:center;gap:5px;padding:0 26px 0 22px;min-height:62px;border-bottom:1px solid #eff1ed;color:#5c655f;box-shadow:0 1px 0 color-mix(in srgb,var(--line) 22%,transparent)}
 .app header{background:var(--surface)}
 header i{height:17px;border-right:1px solid var(--line);margin:0 9px}
 .crumb,header small,.meta{display:flex;align-items:center;gap:8px}

@@ -1,23 +1,37 @@
-.app{--ease:cubic-bezier(.2,.78,.22,1);--side:clamp(236px,19.2vw,288px)}
-.sidebar{width:var(--side);overflow:hidden;transition:width .22s var(--ease)}
-.sidebar aside{height:100%;width:var(--side);transition:transform .22s var(--ease),background .2s,color .2s}
+.app{--ease:cubic-bezier(.2,.78,.22,1);--ease-emphasized:cubic-bezier(.16,1,.3,1);--ease-linear:cubic-bezier(.25,.1,.25,1);--dur-fast:120ms;--dur-normal:180ms;--dur-slow:240ms;--side:clamp(236px,19.2vw,288px)}
+.sidebar{width:var(--side);overflow:hidden;transition:width var(--dur-slow) var(--ease-emphasized)}
+.sidebar aside{height:100%;width:var(--side);transition:transform var(--dur-slow) var(--ease-emphasized),background-color var(--dur-normal) var(--ease-linear),color var(--dur-normal) var(--ease-linear)}
 .compact .sidebar{width:0}
 .compact aside{transform:translateX(-100%)}
-.folderList{display:grid;grid-template-rows:1fr;opacity:1;transition:grid-template-rows .2s var(--ease),opacity .18s}
+.folderList{display:grid;grid-template-rows:1fr;opacity:1;transition:grid-template-rows var(--dur-normal) var(--ease-emphasized),opacity var(--dur-fast) var(--ease-linear)}
 .folderList>div{min-height:0;overflow:hidden}
 .folderList[inert]{grid-template-rows:0fr;opacity:0}
-.folder button:first-child svg:first-child{transition:rotate .18s var(--ease)}
-.app :is(aside,header,section) button{transition:background-color .15s,color .15s,scale .12s,opacity .16s}
+.folder button:first-child svg:first-child{transition:rotate var(--dur-normal) var(--ease-emphasized),color var(--dur-fast) var(--ease-linear)}
+.app :is(aside,header,section,.menu,.page-tabs,.workspace,.base,.prefs) button{transition:background-color var(--dur-fast) var(--ease-linear),color var(--dur-fast) var(--ease-linear),border-color var(--dur-fast) var(--ease-linear),scale var(--dur-fast) var(--ease-emphasized),translate var(--dur-fast) var(--ease-emphasized),opacity var(--dur-normal) var(--ease-linear)}
 .app button:active:not(:disabled){scale:.965}
 .app header{transition:background-color .2s,color .2s}
 @keyframes appear{from{opacity:0;transform:translateY(5px) scale(.985)}to{opacity:1;transform:none}}
 @keyframes reveal{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
 @keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes soft-pop{0%{opacity:0;transform:scale(.96)}100%{opacity:1;transform:scale(1)}}
+@keyframes slide-in{from{opacity:0;transform:translateX(-7px)}to{opacity:1;transform:none}}
 .menu,section[role=dialog],.toast{animation:appear .18s var(--ease)}
 .menu{transform-origin:top right}
 .toast{translate:-50% 0;transform:none}
 .overlay,.workspace{animation:fade .16s ease-out}
 article{animation:reveal .2s var(--ease)}
+.sidebar aside>*:not(.brand){animation:slide-in .22s var(--ease-emphasized) both}
+.sidebar aside>*:nth-child(2){animation-delay:20ms}
+.sidebar aside>*:nth-child(3){animation-delay:35ms}
+.sidebar aside>*:nth-child(4){animation-delay:50ms}
+.sidebar aside>*:nth-child(5){animation-delay:65ms}
+.page-tabs>div{animation:soft-pop .2s var(--ease-emphasized) both}
+.bn-side-menu,.bn-suggestion-menu,.emoji-panel,.picked-tools{animation:soft-pop .18s var(--ease-emphasized)}
+.app button svg[class*="lucide-plus"],.app button svg[class*="lucide-chevron"],.app button svg[class*="lucide-x"],.app button svg[class*="lucide-rotate"]{transition:rotate var(--dur-normal) var(--ease-emphasized),translate var(--dur-normal) var(--ease-emphasized),scale var(--dur-normal) var(--ease-emphasized)}
+.app button:hover svg[class*="lucide-plus"]{rotate:90deg}
+.app button:hover svg[class*="lucide-chevron"]{translate:2px 0}
+.app button:hover svg[class*="lucide-x"]{rotate:90deg}
+.app button:hover svg[class*="lucide-rotate"]{rotate:45deg}
 .bn-editor .fold-hidden{display:none!important}
 .bn-editor .bn-block-content[data-content-type=heading]>.bn-inline-content:has(.fold-switch){position:relative;padding-left:26px}
 .bn-editor .fold-switch{position:absolute;display:inline-grid;place-items:center;top:50%;translate:0 -50%;left:0;padding:0;border:1px solid transparent;width:25px;height:25px;background:transparent;border-radius:7px;cursor:pointer;color:var(--accent);user-select:none}

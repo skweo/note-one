@@ -2,14 +2,17 @@
 .document-frame>.scroll{min-width:0}
 .page-tabs,.page-tabs>div,.scopes,.outline h4{display:flex;align-items:center}
 .page-tabs{height:58px;background:var(--surface);border-bottom:1px solid var(--line);overflow-x:auto;flex:none;padding:6px 14px 0;gap:5px;scrollbar-width:thin;align-items:flex-end}
-.page-tabs>div{height:46px;border:1px solid transparent;border-radius:12px 12px 0 0;flex:0 0 190px;width:190px;max-width:190px;padding-right:0;overflow:hidden;transition:background .14s,border-color .14s,opacity .14s,transform .14s}
+.page-tabs>div{height:46px;border:1px solid transparent;border-radius:12px 12px 0 0;flex:0 0 190px;width:190px;max-width:190px;padding-right:0;overflow:hidden;transition:background .14s,border-color .14s,opacity .14s,transform .14s,box-shadow .14s}
+.page-tabs>div:hover{background:color-mix(in srgb,var(--chip) 42%,transparent);translate:0 -1px}
 .page-tabs>div.dragging{opacity:.45;transform:scale(.98)}
 .page-tabs>div[draggable=true]{cursor:grab}
 .page-tabs>div[draggable=true]:active{cursor:grabbing}
-.page-tabs>div.active{background:var(--chip);color:var(--accent);border-color:transparent;box-shadow:0 -1px 0 color-mix(in srgb,var(--accent) 14%,transparent)}
+.page-tabs>div.active{background:var(--chip);color:var(--accent);border-color:transparent;box-shadow:inset 0 -2px 0 var(--accent),0 -1px 0 color-mix(in srgb,var(--accent) 14%,transparent)}
 :is(.page-tabs,.outline,.wiki-menu) button,.sync-notice{display:flex;align-items:center;background:transparent;gap:7px;border:0;color:inherit;cursor:pointer;font:inherit;padding:5px;border-radius:5px;min-width:0}
 .page-tabs button[role=tab]{flex:1;min-width:0;padding:7px 8px;font-size:13px;background:transparent}
 .page-tabs>div>button:last-child{flex:0 0 32px;width:32px;height:32px;justify-content:center;padding:0;margin:6px 3px 0 0;background:transparent}
+.page-tabs>div>button:last-child{opacity:.35}
+.page-tabs>div:hover>button:last-child,.page-tabs>div.active>button:last-child,.page-tabs>div>button:last-child:focus-visible{opacity:1}
 .page-tabs>div.active button:hover{background:transparent}
 .page-tabs>button:last-child{flex:none;width:36px;height:36px;justify-content:center;padding:0;margin:0 0 4px;border-radius:9px}
 .page-tabs svg,.outline svg,.wiki-menu svg{width:15px;height:15px;flex:none}
