@@ -19,9 +19,6 @@
   :is(.app,.bn-root) *::-webkit-scrollbar-thumb:hover{background-color:var(--thumb-hover);border-width:2px}
   :is(.app,.bn-root) *::-webkit-scrollbar-button{display:none}
 }
-.meta button.equation+.equation{margin-left:0}
-.meta button.divider-action{background:transparent;color:var(--hint)}
-.meta button.equation:hover{background:var(--hover);color:var(--accent)}
 article [data-content-type=divider] hr{
   border:0;border-top:1px solid color-mix(in srgb,var(--hint) 42%,transparent);
   margin:12px 0

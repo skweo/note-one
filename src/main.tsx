@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState, lazy, Suspense } from 'react'
+import { useCallback, useEffect, useRef, useState, lazy, Suspense } from 'react'
 import { Workflow,Table2,Sun,Moon,FolderSymlink,Settings,Pin } from 'lucide-react'
 import {PreferencesDialog,usePreferences} from './Preferences'
 import {ImportCSV} from './ImportCSV'
 import {Base} from './base/Base'
 import {defaults,titleOf} from './base/model'
 import {Folders} from './Folders'
-import {useMath,FormulaButton} from './math/Math'
+import {useMath,FormulaDialog} from './math/Math'
 import { useFolding } from './folding'
 const Canvas=lazy(()=>import('./Canvas'))
 import { createRoot } from 'react-dom/client'
@@ -13,7 +13,8 @@ import { BlockNoteView } from '@blocknote/mantine'
 import { FormattingToolbarController, useCreateBlockNote } from '@blocknote/react'
 import {schema,highlight} from './editor/code'
 import {BlockSelection} from './editor/BlockSelection'
-import {DividerButton,SelectionToolbar} from './editor/Tools'
+import {InsertMenu} from './editor/InsertMenu'
+import {SelectionToolbar} from './editor/Tools'
 import { zh } from '@blocknote/core/locales'
 import type { BlockNoteEditor } from '@blocknote/core'
 import '@blocknote/mantine/style.css'
@@ -47,6 +48,8 @@ function Sheet({note,patch,api,focusTitle,theme}:{theme:Theme,note:Note,patch:(p
   const editor=useCreateBlockNote({initialContent:note.body,schema,extensions:[highlight],uploadFile,
     dictionary:{...zh,slash_menu:{...zh.slash_menu,divider:{...zh.slash_menu.divider,
       title:'分割线',subtext:'插入水平分割线',aliases:[...zh.slash_menu.divider.aliases,'分隔线','分割线','水平线','---']}}}})
+  const [formulaOpen,setFormulaOpen]=useState(false)
+  const openFormula=useCallback(()=>setFormulaOpen(true),[])
   useMath(editor)
   useFolding(editor,note.folded||[],folded=>patch({folded,body:editor.document}))
   useEffect(()=>{
@@ -64,8 +67,10 @@ function Sheet({note,patch,api,focusTitle,theme}:{theme:Theme,note:Note,patch:(p
           editor.focus()
         }
       }}/>
-    <div className="meta"><span className="timestamp"><Clock3 size={15}/>最后编辑于 {time(note)} ·</span><BookOpen size={15}/>{note.folder}<DividerButton editor={editor}/><FormulaButton editor={editor}/></div>
-    <BlockNoteView editor={editor} theme={theme} formattingToolbar={false} emojiPicker={false} onChange={()=>patch({body:editor.document})}>
+    <div className="meta"><span className="timestamp"><Clock3 size={15}/>最后编辑于 {time(note)} ·</span><BookOpen size={15}/>{note.folder}</div>
+    {formulaOpen&&<FormulaDialog editor={editor} close={()=>setFormulaOpen(false)}/>}
+    <BlockNoteView slashMenu={false} editor={editor} theme={theme} formattingToolbar={false} emojiPicker={false} onChange={()=>patch({body:editor.document})}>
+      <InsertMenu openFormula={openFormula}/>
       <EmojiMenu/>
       <FormattingToolbarController formattingToolbar={SelectionToolbar}/>
     </BlockNoteView>

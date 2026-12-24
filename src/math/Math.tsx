@@ -2,7 +2,7 @@ import {useLayoutEffect,useState} from 'react'
 import {Plugin, PluginKey,TextSelection} from '@tiptap/pm/state'
 import {Decoration,DecorationSet} from '@tiptap/pm/view'
 import type {BlockNoteEditor} from '@blocknote/core'
-import {Sigma,X} from 'lucide-react'
+import {X} from 'lucide-react'
 import {tokens,formula} from './latex'
 import {insertMath} from './insert'
 import 'katex/dist/katex.min.css'
@@ -46,8 +46,11 @@ export function useMath(editor:BlockNoteEditor){
     return ()=>{if(!editor._tiptapEditor.isDestroyed)editor._tiptapEditor.unregisterPlugin(key)}
   },[editor])
 }
-export function FormulaButton({editor}:{editor:BlockNoteEditor}){
-  const [open,setOpen]=useState(false)
+export function FormulaDialog({editor,close}:{editor:BlockNoteEditor,close:()=>void}){
+  function cancel(){
+    close()
+    editor.focus()
+  }
   const [error,setError]=useState(false)
   const [display,setDisplay]=useState(true)
   const [tex,setTex]=useState(String.raw`\frac{-b\pm\sqrt{b^2-4ac}}{2a}`)
@@ -55,22 +58,19 @@ export function FormulaButton({editor}:{editor:BlockNoteEditor}){
   const source=delimiter+tex.trim().replace(/\r?\n/g,' ')+delimiter
   const m=[...tokens(source)][0]
   const html=m&&m[0]===source?formula(m):null
-  return <>
-    <button className="equation" title="插入 LaTeX 公式" onMouseDown={e=>e.preventDefault()} onClick={()=>{setError(false);setOpen(true)}}><Sigma size={16}/>公式</button>
-    {open&&<div className="overlay" onMouseDown={e=>{if(e.target===e.currentTarget)setOpen(false)}} onKeyDown={e=>{if(e.key==='Escape')setOpen(false)}}>
-      <section role="dialog" aria-label="插入公式">
-        <div className="modalHead">LaTeX 公式<button title="取消" onClick={()=>setOpen(false)}><X/></button></div>
+  return <div className="overlay formula-dialog" onMouseDown={e=>{if(e.target===e.currentTarget)cancel()}} onKeyDown={e=>{if(e.key==='Escape')cancel()}}>
+      <section role="dialog" aria-modal="true" aria-label="插入公式">
+        <div className="modalHead">LaTeX 公式<button title="取消" onClick={cancel}><X/></button></div>
         <div className="formula-modes">{['行内公式','段落公式'].map((label,i)=><button key={label} aria-pressed={display===!!i} onClick={()=>{setDisplay(!!i);setError(false)}}>{label}</button>)}</div>
         <textarea aria-label="LaTeX 源码" autoFocus value={tex} onChange={e=>setTex(e.target.value)} onFocus={e=>e.target.select()}/>
         {error&&<p role="alert">请将光标放在同一段正文中。</p>}
         {html?<div className="preview" dangerouslySetInnerHTML={{__html:html}}/>:<p>请检查语法，输入时无需添加美元符号。</p>}
         <button className="new" disabled={!html} onClick={()=>{
-          if(insertMath(editor,source,display))setOpen(false)
+          if(insertMath(editor,source,display))close()
           else setError(true)
         }}>插入公式</button>
       </section>
-    </div>}
-  </>
+    </div>
 }
 export function MathText({text}:{text:string}){
   const pieces:React.ReactNode[]=[]

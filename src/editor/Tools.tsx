@@ -2,8 +2,7 @@ import {FormattingToolbar, getFormattingToolbarItems, useBlockNoteEditor, useCom
 import {TextSelection} from '@tiptap/pm/state'
 import {insertMath} from '../math/insert'
 import type {EditorState} from '@tiptap/pm/state'
-import {Minus,Sigma,SquareSigma,CodeXml} from 'lucide-react'
-import type {BlockNoteEditor} from '@blocknote/core'
+import {Sigma,SquareSigma,CodeXml} from 'lucide-react'
 import {selectionFormula,tokens} from '../math/latex'
 
 function conversion({selection}:EditorState){
@@ -53,20 +52,4 @@ export function SelectionToolbar(){
   const code=items.findIndex(item=>item.key==='codeStyleButton')
   items.splice(code<0?items.length:code,code<0?0:1,<InlineCode key="code"/>,<SelectedFormula key="formula"/>,<SelectedFormula key="display" display/>)
   return <FormattingToolbar>{items}</FormattingToolbar>
-}
-
-export function DividerButton({editor}:{editor:BlockNoteEditor}){
-  return <button className="equation divider-action" title="插入分割线" onMouseDown={e=>e.preventDefault()} onClick={()=>{
-    const {block}=editor.getTextCursorPosition()
-    editor.transact(()=>{
-      if(block.type==='paragraph'&&!block.content.length&&!block.children.length){
-        editor.insertBlocks([{type:'divider'}],block,'before')
-        editor.setTextCursorPosition(block,'start')
-      }else{
-        const [,next]=editor.insertBlocks([{type:'divider'},{type:'paragraph'}],block,'after')
-        editor.setTextCursorPosition(next,'start')
-      }
-    })
-    editor.focus()
-  }}><Minus/>分割线</button>
 }

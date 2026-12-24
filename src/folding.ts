@@ -44,8 +44,9 @@ export function useFolding(editor:BlockNoteEditor,initial:string[],save:(ids:str
                 if(collapsed) closed.current.delete(id)
                 else closed.current.add(id)
                 const tr=view.state.tr.setMeta(key,true).setMeta('addToHistory',false)
-                tr.setSelection(TextSelection.create(tr.doc,at))
+                tr.setSelection(TextSelection.create(tr.doc,at+tr.doc.resolve(at).parent.content.size))
                 view.dispatch(tr)
+                view.focus()
                 persist.current([...closed.current])
               }
               return button
@@ -62,6 +63,26 @@ export function useFolding(editor:BlockNoteEditor,initial:string[],save:(ids:str
       if(doc.firstChild)group(doc.firstChild,1)
       return DecorationSet.create(doc,marks)
     }
+    // Expand before BlockNote's Enter keymap splits the heading. Otherwise
+    // the new paragraph is hidden and the browser restores the old caret.
+    const view=editor.prosemirrorView
+    function expandOnEnter(event:KeyboardEvent){
+      if(event.key!=='Enter'||event.defaultPrevented||event.isComposing||event.keyCode===229||
+        view.composing||event.ctrlKey||event.altKey||event.metaKey)return
+      const {$from,empty}=view.state.selection
+      if($from.parent.type.name!=='heading'||!closed.current.delete($from.node(-1).attrs.id))return
+      const tr=view.state.tr.setMeta(key,true)
+      if(empty&&!event.shiftKey&&$from.parentOffset===$from.parent.content.size){
+        const {schema}=view.state
+        const pos=$from.after($from.depth-1)
+        tr.insert(pos,schema.nodes.blockContainer.create({id:crypto.randomUUID()},schema.nodes.paragraph.create()))
+        tr.setSelection(TextSelection.create(tr.doc,pos+2))
+        event.preventDefault()
+        event.stopImmediatePropagation()
+      }else tr.setMeta('addToHistory',false)
+      view.dispatch(tr.scrollIntoView())
+      persist.current([...closed.current])
+    }
     const plugin=new Plugin<DecorationSet>({
       key,
       state:{
@@ -71,7 +92,7 @@ export function useFolding(editor:BlockNoteEditor,initial:string[],save:(ids:str
       props:{
         decorations:state=>key.getState(state),
         handleKeyDown(view,event){
-          if(event.isComposing||!['Enter','Delete','ArrowDown','ArrowRight'].includes(event.key))return false
+          if(event.isComposing||!['Delete','ArrowDown','ArrowRight'].includes(event.key))return false
           const { $from }=view.state.selection
           if($from.parent.type.name!=='heading')return false
           const id=$from.node(-1).attrs.id
@@ -83,6 +104,10 @@ export function useFolding(editor:BlockNoteEditor,initial:string[],save:(ids:str
       }
     })
     editor._tiptapEditor.registerPlugin(plugin)
-    return ()=>{if(!editor._tiptapEditor.isDestroyed)editor._tiptapEditor.unregisterPlugin(key)}
+    view.dom.addEventListener('keydown',expandOnEnter,true)
+    return ()=>{
+      view.dom.removeEventListener('keydown',expandOnEnter,true)
+      if(!editor._tiptapEditor.isDestroyed)editor._tiptapEditor.unregisterPlugin(key)
+    }
   },[editor])
 }

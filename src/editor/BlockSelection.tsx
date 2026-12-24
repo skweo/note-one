@@ -166,6 +166,8 @@ export function BlockSelection({editor}:{editor:BlockNoteEditor}){
       stop()
       if(!moving)mark([])
       if(e.button!==0||!scroller.contains(el)||el.closest('input,textarea,button,a,select,.overlay,.bn-side-menu')&&!moving)return
+      // A floating menu can extend below the last block into the marquee start zone.
+      if(el.closest('.bn-root:not(.bn-editor)')&&!view.dom.contains(el))return
       const b=view.dom.getBoundingClientRect()
       if(!moving&&(e.clientY<b.top-12||(e.clientX>=b.left&&e.clientX<=b.right&&e.clientY<b.bottom)))return
       if(e.clientX>=scroller.getBoundingClientRect().left+scroller.clientLeft+scroller.clientWidth)return
