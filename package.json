@@ -1,0 +1,33 @@
+{
+  "name": "note-one",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 5186 --strictPort",
+    "build": "tsc --noEmit && vite build",
+    "start": "vite preview --host 127.0.0.1 --port 5186 --strictPort"
+  },
+  "keywords": [],
+  "type": "module",
+  "dependencies": {
+    "@blocknote/core": "^0.59.0",
+    "@blocknote/mantine": "^0.59.0",
+    "@blocknote/react": "^0.59.0",
+    "@mantine/core": "^9.9.1",
+    "@mantine/hooks": "^9.9.1",
+    "@tiptap/pm": "^3.35.3",
+    "@xyflow/react": "^12.12.1",
+    "idb-keyval": "^6.3.0",
+    "lucide-react": "^1.96.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  },
+  "private": true
+}

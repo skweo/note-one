@@ -1,0 +1,28 @@
+.app{--ease:cubic-bezier(.2,.78,.22,1);--side:clamp(236px,19.2vw,288px)}
+.sidebar{width:var(--side);overflow:hidden;transition:width .22s var(--ease)}
+.sidebar aside{height:100%;width:var(--side);transition:transform .22s var(--ease),background .2s,color .2s}
+.compact .sidebar{width:0}
+.compact aside{transform:translateX(-100%)}
+.folderList{display:grid;grid-template-rows:1fr;opacity:1;transition:grid-template-rows .2s var(--ease),opacity .18s}
+.folderList>div{min-height:0;overflow:hidden}
+.folderList[inert]{grid-template-rows:0fr;opacity:0}
+.folder button:first-child svg:first-child{transition:rotate .18s var(--ease)}
+.app :is(aside,header,section) button{transition:background-color .15s,color .15s,scale .12s,opacity .16s}
+.app button:active:not(:disabled){scale:.965}
+.app header{transition:background-color .2s,color .2s}
+@keyframes appear{from{opacity:0;transform:translateY(5px) scale(.985)}to{opacity:1;transform:none}}
+@keyframes reveal{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.menu,section[role=dialog],.toast{animation:appear .18s var(--ease)}
+.menu{transform-origin:top right}
+.toast{translate:-50% 0;transform:none}
+.overlay,.workspace{animation:fade .16s ease-out}
+article{animation:reveal .2s var(--ease)}
+.bn-editor .fold-hidden{display:none!important}
+.bn-editor .bn-block-content[data-content-type=heading]>.bn-inline-content:has(.fold-switch){position:relative;padding-left:26px}
+.bn-editor .fold-switch{position:absolute;display:inline-grid;place-items:center;top:50%;translate:0 -50%;left:0;padding:0;border:none;width:23px;height:24px;background:none;border-radius:5px;cursor:pointer;color:#598372;user-select:none}
+.fold-switch:before{content:"";width:8px;height:8px;border-bottom:2px solid;border-right:2px solid;rotate:45deg;transition:rotate .18s var(--ease);margin-top:-3px}
+.fold-switch[aria-expanded=false]:before{rotate:-45deg;margin-top:0}
+.bn-editor .fold-switch:hover{background:#e0ece6;color:#184933}
+.bn-editor .bn-block-outer:has(.fold-switch[aria-expanded=false]) .fold-switch[aria-expanded=false]{background:#edf4ef}
+@media(prefers-reduced-motion:reduce){.app *,.app *::before,.app *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}

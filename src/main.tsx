@@ -1,0 +1,267 @@
+import { useEffect, useRef, useState, lazy, Suspense } from 'react'
+import { Workflow } from 'lucide-react'
+import { useFolding } from './folding'
+const Canvas=lazy(()=>import('./Canvas'))
+import { createRoot } from 'react-dom/client'
+import { BlockNoteView } from '@blocknote/mantine'
+import { useCreateBlockNote } from '@blocknote/react'
+import { zh } from '@blocknote/core/locales'
+import type { BlockNoteEditor } from '@blocknote/core'
+import '@blocknote/mantine/style.css'
+import { ArrowLeft, ArchiveRestore, BookOpen, Check, ChevronDown, ChevronRight, Clock3, Database, Download, Ellipsis, FileText, FolderClosed, FolderInput, FolderOpen, Image as Picture, PanelLeft, Plus, Redo2, Search, Star, Trash2, Undo2, Upload, X } from 'lucide-react'
+import { createNote, download, extractText, loadNotes, parseBackup, save, saveBatch, type Note } from './storage'
+import { Landscape } from './Landscape'
+import './style.css'
+import './motion.css'
+
+const root=createRoot(document.getElementById('root')!)
+const titleOf=(n:Note)=>n.title.trim()||(n.board?'未命名画布':'无标题笔记')
+const time=(n:Note)=>new Date(n.updated).toLocaleString('zh-CN',{month:'long',day:'numeric',hour:'2-digit',minute:'2-digit'})
+type Modal='搜索笔记'|'我的收藏'|'回收站'|'新建笔记本'|'移动到笔记本'|'备份与导入'|null
+
+async function uploadFile(file:File):Promise<string>{
+  return new Promise((resolve,reject)=>{
+    const reader=new FileReader()
+    reader.onload=()=>resolve(String(reader.result))
+    reader.onerror=()=>reject(reader.error)
+    reader.readAsDataURL(file)
+  })
+}
+
+function Sheet({note,patch,api,focusTitle}:{note:Note,patch:(p:Partial<Note>)=>void,api:React.RefObject<BlockNoteEditor|null>,focusTitle:boolean}){
+  const editor=useCreateBlockNote({initialContent:note.body,dictionary:zh,uploadFile})
+  useFolding(editor,note.folded||[],folded=>patch({folded,body:editor.document}))
+  useEffect(()=>{
+    api.current=editor
+    return ()=>{api.current=null}
+  },[editor,api])
+  return <article>
+    {note.cover&&<Landscape/>}
+    <input className="title" aria-label="笔记标题" autoFocus={focusTitle} value={note.title} placeholder="无标题笔记"
+      onChange={e=>patch({title:e.target.value})}
+      onKeyDown={e=>{
+        if(e.key==='Enter'&&!e.nativeEvent.isComposing){
+          e.preventDefault()
+          editor.setTextCursorPosition(editor.document[0],'start')
+          editor.focus()
+        }
+      }}/>
+    <div className="meta"><Clock3 size={15}/>最后编辑于 {time(note)}<span>·</span><BookOpen size={15}/>{note.folder}</div>
+    <BlockNoteView editor={editor} theme="light" onChange={()=>patch({body:editor.document})}/>
+  </article>
+}
+
+function App({initial}:{initial:Note[]}){
+  const [notes,setNotes]=useState(initial)
+  const live=useRef(initial)
+  const [id,setId]=useState(()=>initial.find(n=>!n.trash&&n.id===localStorage.getItem('current'))?.id||initial.find(n=>!n.trash)?.id)
+  const current=notes.find(n=>n.id===id&&!n.trash)
+  const active=notes.filter(n=>!n.trash)
+  const folders=Array.from(new Set(active.map(n=>n.folder)))
+  const [expanded,setExpanded]=useState([current?.folder])
+  const [hidden,setHidden]=useState(false)
+  const [menu,setMenu]=useState(false)
+  const [modal,setModal]=useState<Modal>(null)
+  const [query,setQuery]=useState('')
+  const [msg,setMsg]=useState('')
+  const [saving,setSaving]=useState(false)
+  const [failed,setFailed]=useState(false)
+  const errors=useRef(new Set<string>())
+  const pending=useRef(0)
+  const api=useRef<BlockNoteEditor|null>(null)
+  const boardActions=useRef<{undo:()=>void,redo:()=>void}|null>(null)
+  const file=useRef<HTMLInputElement>(null)
+  const newId=useRef('')
+  const popup=useRef<HTMLDivElement>(null)
+  const timer=useRef<number|undefined>(undefined)
+  const notify=(message:string)=>{
+    setMsg(message)
+    window.clearTimeout(timer.current)
+    timer.current=window.setTimeout(()=>setMsg(''),3000)
+  }
+  function show(which:Modal){
+    setQuery('')
+    setModal(which)
+    setMenu(false)
+  }
+  function select(n?:Note){
+    setId(n?.id)
+    newId.current=''
+    if(n){
+      localStorage.setItem('current',n.id)
+      setExpanded(old=>old.includes(n.folder)?old:[...old,n.folder])
+    }
+    show(null)
+  }
+  function storeNote(n:Note){
+    const all=live.current
+    live.current=all.some(x=>x.id===n.id)?all.map(x=>x.id===n.id?n:x):[...all,n]
+    setNotes(live.current)
+    pending.current++
+    setSaving(true)
+    save(n).then(()=>errors.current.delete(n.id),()=>errors.current.add(n.id)).finally(()=>{
+      setFailed(errors.current.size>0)
+      if(--pending.current===0)setSaving(false)
+    })
+  }
+  function patch(p:Partial<Note>){
+    const latest=live.current.find(n=>n.id===id)
+    if(latest)storeNote({...latest,...p,updated:Date.now()})
+  }
+  function add(folder=current?.folder||'我的笔记',board=false){
+    const n=createNote(folder)
+    if(board)n.board={nodes:[],edges:[]}
+    storeNote(n)
+    select(n)
+    newId.current=n.id
+  }
+  function trash(){
+    patch({trash:true})
+    select(active.find(n=>n.id!==id))
+    notify('已移入回收站，可随时恢复')
+  }
+  function move(folder:string){
+    patch({folder})
+    setExpanded(old=>[...old,folder])
+    show(null)
+  }
+  async function restore(f:File){
+    try{
+      const imported=parseBackup(await f.text())
+      await saveBatch(imported)
+      live.current=[...imported,...live.current]
+      setNotes(live.current)
+      select(imported.find(n=>!n.trash)||current)
+      notify('已导入 '+imported.length+' 篇笔记')
+    }catch{notify('无法导入，请检查备份格式与浏览器剩余空间')}
+  }
+
+  useEffect(()=>{
+    document.title=current?titleOf(current)+' · Note One':'Note One'
+  },[current?.title,id])
+  useEffect(()=>{
+    function outside(e:PointerEvent){
+      if(!popup.current?.contains(e.target as Node))setMenu(false)
+    }
+    function keyboard(e:KeyboardEvent){
+      if(e.isComposing)return
+      if(e.key==='Escape'){show(null);return}
+      if(e.ctrlKey||e.metaKey){
+        if(e.key.toLowerCase()==='k'&&!window.getSelection()?.toString()){e.preventDefault();show('搜索笔记')}
+        if(e.altKey&&e.code==='KeyN'){e.preventDefault();add()}
+      }
+    }
+    function leave(e:BeforeUnloadEvent){
+      if(pending.current||errors.current.size){e.preventDefault();e.returnValue=true}
+    }
+    document.addEventListener('pointerdown',outside)
+    window.addEventListener('keydown',keyboard,true)
+    window.addEventListener('beforeunload',leave)
+    return ()=>{
+      document.removeEventListener('pointerdown',outside)
+      window.removeEventListener('keydown',keyboard,true)
+      window.removeEventListener('beforeunload',leave)
+    }
+  })
+
+  const results=modal==='回收站'?notes.filter(n=>n.trash):modal==='我的收藏'?active.filter(n=>n.favorite):
+    modal==='搜索笔记'?active.filter(n=>!query||[n.title,n.folder,extractText(n.body),n.board?.nodes.map(c=>c.data.text).join(' ')].join(' ').toLowerCase().includes(query.trim().toLowerCase())):[]
+  const searchDialog=modal==='搜索笔记'
+  const folderDialog=modal==='移动到笔记本'||modal==='新建笔记本'
+  return <div className={'app'+(current?.board?' drawing':'')+(hidden?' compact':'')}>
+    <div className="sidebar" inert={hidden}><aside>
+      <div className="brand"><img width="32" src="/mark.svg"/>Note One</div>
+      <button className="new" onClick={()=>add()}><Plus/>新建笔记<kbd>Ctrl Alt N</kbd></button>
+      <button onClick={()=>add(undefined,true)}><Workflow/>新建画布</button>
+      <button onClick={()=>show('搜索笔记')}><Search/>搜索笔记<kbd>Ctrl K</kbd></button>
+      <button onClick={()=>show('我的收藏')}><Star/>我的收藏<small>{active.filter(n=>n.favorite).length}</small></button>
+      <div className="section">笔记本<button title="新建笔记本" onClick={()=>show('新建笔记本')}><Plus/></button></div>
+      <nav>{folders.map((folder,i)=>{
+        const open=expanded.includes(folder)
+        const list=active.filter(n=>n.folder===folder)
+        return <div key={folder} className={'group tone'+i%4}>
+          <div className="folder">
+            <button aria-expanded={open} onClick={()=>setExpanded(open?expanded.filter(f=>f!==folder):[...expanded,folder])}>
+              {open?<ChevronDown/>:<ChevronRight/>}{open?<FolderOpen/>:<FolderClosed/>}<span>{folder}</span>
+            </button>
+            <button title={'在“'+folder+'”中新建笔记'} onClick={()=>add(folder)}><Plus/></button>
+          </div>
+          <div className="folderList" inert={!open}><div>{list.map(n=><button key={n.id} className={'doc '+(n.id===id?'active':'')} onClick={()=>select(n)}>
+            {n.board?<Workflow/>:<FileText/>}<span>{titleOf(n)}</span>{n.board&&<small>画布</small>}</button>)}</div></div>
+        </div>
+      })}</nav>
+      <footer>
+        <button onClick={()=>show('回收站')}><Trash2/>回收站</button>
+        <button onClick={()=>show('备份与导入')}><Database/>备份与导入</button>
+      </footer>
+    </aside></div>
+    <main>
+      <header>
+        <button title="切换侧栏" onClick={()=>setHidden(!hidden)}>{hidden?<ArrowLeft/>:<PanelLeft/>}</button>
+        <i/><div className="crumb">{current&&<><span>{current.folder}</span><ChevronRight/>{current.board?
+          <input key={id} className="boardTitle" aria-label="画布标题" placeholder="未命名画布" autoFocus={newId.current===id} value={current.title} onChange={e=>patch({title:e.target.value})} onKeyDown={e=>{if(e.key==='Enter'&&!e.nativeEvent.isComposing)e.currentTarget.blur()}}/>:<strong>{titleOf(current)}</strong>}</>}</div>
+        {failed?<button className="error" onClick={()=>show('备份与导入')}>保存失败，请导出备份</button>:current&&<small>{saving?'保存中…':<><Check/>已保存到本机</>}</small>}
+        {current&&<>
+          <button title={current.board?'撤销画布操作':'撤销正文编辑 (Ctrl Z)'} onClick={()=>(current.board?boardActions:api).current?.undo()}><Undo2/></button>
+          <button title={current.board?'重做画布操作':'重做正文编辑 (Ctrl Y)'} onClick={()=>(current.board?boardActions:api).current?.redo()}><Redo2/></button>
+          <i/><button title={current.favorite?'取消收藏':'收藏'} onClick={()=>patch({favorite:!current.favorite})}>
+            <Star className={current.favorite?'star':''}/></button>
+          <div className="popup" ref={popup}>
+            <button title="更多操作" onClick={()=>setMenu(!menu)}><Ellipsis/></button>
+            {menu&&<div className="menu">
+              {!current.board&&<button onClick={()=>{patch({cover:!current.cover});setMenu(false)}}><Picture/>{current.cover?'移除封面':'添加山水封面'}</button>}
+              <button onClick={()=>show('移动到笔记本')}><FolderInput/>移动到笔记本</button>
+              {current.board?<button onClick={()=>{
+                const links=new Set(current.board?.nodes.map(n=>n.data.noteId))
+                download(titleOf(current)+'.json',JSON.stringify({format:'note-one/1',notes:[current,...active.filter(n=>links.has(n.id))]}))
+                setMenu(false)
+              }}><Download/>导出画布与引用笔记</button>:<button onClick={()=>{
+                download(titleOf(current)+'.md','# '+titleOf(current)+'\n\n'+api.current?.blocksToMarkdownLossy())
+                setMenu(false)
+              }}><Download/>导出 Markdown</button>}
+              <button className="error" onClick={trash}><Trash2/>移入回收站</button>
+            </div>}
+          </div>
+        </>}
+      </header>
+      <div className="scroll" key={id}>
+        {current?.board?<Suspense fallback={<div className="empty">正在打开画布…</div>}>
+          <Canvas initial={current.board} save={board=>patch({board})} actions={boardActions} notes={active.filter(n=>!n.board)} open={select}/>
+        </Suspense>:current?<Sheet note={current} patch={patch} api={api} focusTitle={newId.current===id}/>:
+          <div className="empty"><BookOpen/><p>还没有笔记</p><button className="new" onClick={()=>add()}>写第一篇笔记</button></div>}
+      </div>
+    </main>
+    {modal&&<div className="overlay" onMouseDown={e=>{if(e.target===e.currentTarget)show(null)}}>
+      <section role="dialog" aria-modal="true" aria-label={modal}>
+        <div className="modalHead">{modal}<button title="关闭" onClick={()=>show(null)}><X/></button></div>
+        {modal==='备份与导入'?<>
+          <p>笔记存放在当前浏览器。清理网站数据或更换电脑前，请先导出备份。备份包含全部笔记和回收站内容。</p>
+          <button className="new" onClick={()=>{download('Note-One-'+Date.now()+'.json',JSON.stringify({format:'note-one/1',notes:live.current}));show(null)}}><Download/>导出全部笔记 (.json)</button>
+          <button onClick={()=>file.current?.click()}><Upload/>导入备份为副本</button>
+          <input type="file" accept=".json" hidden ref={file} onChange={e=>{const f=e.target.files?.[0];if(f)void restore(f);e.target.value=''}}/>
+        </>:<>
+          {(searchDialog||folderDialog)&&<form onSubmit={e=>{
+            e.preventDefault()
+            if(searchDialog&&results[0])select(results[0])
+            if(folderDialog&&query.trim()){
+              if(modal==='移动到笔记本') move(query.trim())
+              else if(folders.includes(query.trim()))notify('该笔记本已存在')
+              else add(query.trim())
+            }
+          }}>
+            <input autoFocus placeholder={searchDialog?'搜索标题、正文或笔记本':'输入笔记本名称'} value={query} onChange={e=>setQuery(e.target.value)}/>
+            {folderDialog&&<button className="new" disabled={!query.trim()}>{modal==='移动到笔记本'?'移动':'创建'}</button>}
+          </form>}
+          {modal==='移动到笔记本'&&folders.map(f=><button key={f} onClick={()=>move(f)}><FolderClosed/>{f}</button>)}
+          {results.map(n=><button key={n.id} onClick={()=>{
+            if(n.trash)storeNote({...n,trash:false})
+            select(n)
+          }}>{n.board?<Workflow/>:<FileText/>}<span>{titleOf(n)}</span><small>{n.folder}</small>{n.trash&&<><ArchiveRestore/>恢复</>}</button>)}
+          {!results.length&&!folderDialog&&<p>{searchDialog?'没有匹配的笔记':modal==='回收站'?'回收站是空的':'点击笔记右上角的星标即可收藏'}</p>}
+        </>}
+      </section>
+    </div>}
+    {msg&&<div className="toast" role="status">{msg}</div>}
+  </div>
+}
+loadNotes().then(notes=>root.render(<App initial={notes}/>)).catch(()=>root.render(<p>本地数据库无法打开。请允许浏览器使用网站存储，再刷新页面。</p>))
