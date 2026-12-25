@@ -24,10 +24,12 @@ const positions=[Position.Left,Position.Right,Position.Top,Position.Bottom]
 const edgesStyle={type:'default',style:{stroke:'#91a09d',strokeWidth:1.8},markerEnd:{type:MarkerType.ArrowClosed,color:'#91a09d',width:16,height:16}}
 const removedShapes=new Set(['triangle','pentagon','hexagon','star','stroke'])
 const emojiGroups=[
-  {label:'常用',items:['😀','😂','😍','🥳','🤔','😎','😭','😡','👍','👏','🔥','✨']},
-  {label:'人物',items:['👋','🙌','🙏','💪','🤝','👀','🧠','💡','🎉','❤️','💬','✅']},
-  {label:'自然',items:['🌱','🌿','🌸','🌈','☀️','🌙','⭐','❄️','🔥','🌊','🍀','🌍']},
-  {label:'物品',items:['📌','📎','📝','📚','💻','📱','🎨','🎵','📁','🔗','⚙️','🚀']}
+  {label:'常用',items:['😀','😂','😍','🥳','🤔','😎','😭','😡','👍','👏','✨','💯','🔥','❤️','✅','⭐','🎉','💡','🚀','📌','📝','💻','📚','🌱','🌈','☀️','🌙','🌍','🎵','🔗']},
+  {label:'表情',items:['😀','😃','😄','😁','😆','😅','😂','🤣','😊','😇','🙂','🙃','😉','😌','😍','🥰','😘','😗','😎','🤓','🤔','🫡','😮','😴','😭','😤','😡','🤯','🥳','🤩']},
+  {label:'人物',items:['👋','🤚','🖐️','✋','👌','🤏','✌️','🤞','🤟','🤘','🤙','👈','👉','☝️','👍','👎','👏','🙌','🙏','💪','🤝','👀','🧠','💬','🫶','👨‍💻','👩‍💻','🧑‍🎨','🧑‍🔬','🧑‍🚀']},
+  {label:'自然',items:['🌱','🌿','🍀','🌸','🌺','🌻','🌹','🌷','🌈','☀️','🌤️','🌙','⭐','🌟','❄️','☁️','🌊','🔥','🌍','🌎','🌌','🍎','🍋','🍉','🍇','☕','🍵','🍔','🍰','🎂']},
+  {label:'物品',items:['📌','📎','📝','📚','💻','🖥️','📱','⌨️','🖱️','🎨','🎵','🎧','📁','📂','🔗','⚙️','🚀','🎁','🧰','🔒','🔑','💡','🕯️','📷','📍','✏️','🖊️','📐','📊','🧪']},
+  {label:'符号',items:['✨','💯','✅','❌','⚠️','❗','❓','💬','💭','❤️','💚','💙','💜','🖤','🤍','⭐','☑️','➕','➖','➡️','⬅️','⬆️','⬇️','↗️','∞','≈','≠','√','π','∑']}
 ]
 function cleanBoard(board:Board):Graph{
   const graph=serialise(board)
@@ -83,6 +85,8 @@ function Workspace({jump,theme,initial,save,notes,open,actions}:Props){
   const [panel,setPanel]=useState<'notes'|'help'|'mind'|'circuit'|'graph'|null>(null)
   const [emojiPicker,setEmojiPicker]=useState(false)
   const [emojiPoint,setEmojiPoint]=useState<{x:number,y:number} | undefined>()
+  const [emojiCategory,setEmojiCategory]=useState(0)
+  const lastEmojiAction=useRef<{key:string,time:number}|null>(null)
   const [menu,setMenu]=useState<{x:number,y:number,kind:'node'|'edge'|'pane',id?:string}|null>(null)
   const [mode,setMode]=useState<'pan'|'select'>(initial.mode||'pan')
   const [error,setError]=useState('')
@@ -270,10 +274,17 @@ function Workspace({jump,theme,initial,save,notes,open,actions}:Props){
     add(n)
   }
   function addEmoji(emoji='😀',point?:{x:number,y:number}){
+    const target=point??emojiPoint
+    const key=`${emoji}:${target?.x??'auto'}:${target?.y??'auto'}`
+    const now=performance.now()
+    if(lastEmojiAction.current?.key===key&&now-lastEmojiAction.current.time<180)return
+    lastEmojiAction.current={key,time:now}
     const n=card(emoji,0,0,64,64)
     n.data={...n.data,shape:'emoji',emoji,fontSize:42}
-    add(n,point??emojiPoint)
-    setEmojiPicker(false)
+    add(n,target)
+    // Keep the picker open so several emoji can be placed in one pass.
+    // A context-menu insertion uses its click position only once, then falls back
+    // to the normal auto-placement logic to avoid stacking every new emoji.
     setEmojiPoint(undefined)
   }
   function openEmoji(point?:{x:number,y:number}){
@@ -404,10 +415,12 @@ function Workspace({jump,theme,initial,save,notes,open,actions}:Props){
       {selected&&<button title="删除选中项" onClick={remove}><Trash2/></button>}
     </div>
     {emojiPicker&&<div className="emoji-canvas-picker dock" role="dialog" aria-label="选择 Emoji">
-      {emojiGroups.map(group=><div className="emoji-canvas-group" key={group.label}>
-        <span>{group.label}</span>
-        <div>{group.items.map(emoji=><button key={emoji} title={emoji} aria-label={emoji} onClick={()=>addEmoji(emoji)}>{emoji}</button>)}</div>
-      </div>)}
+      <div className="emoji-canvas-tabs" role="tablist" aria-label="Emoji 分类">
+        {emojiGroups.map((group,index)=><button key={group.label} role="tab" aria-selected={emojiCategory===index} onClick={()=>setEmojiCategory(index)}>{group.label}</button>)}
+      </div>
+      <div className="emoji-canvas-grid">
+        {emojiGroups[emojiCategory].items.map(emoji=><button key={emoji} title={emoji} aria-label={emoji} onPointerDown={e=>e.stopPropagation()} onClick={()=>addEmoji(emoji)}>{emoji}</button>)}
+      </div>
     </div>}
     <div className="counts">{graph.nodes.length} 张卡片　·　{graph.edges.length} 条连线</div>
     {(panel==='help'||panel==='notes')&&<div className="panel">

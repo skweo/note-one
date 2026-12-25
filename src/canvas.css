@@ -74,10 +74,13 @@
 .entity-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px}.entity-grid button{flex-direction:column;align-items:center;justify-content:center;padding:8px;font-size:12px}.entity-grid svg{width:18px}
 .canvas-context{position:fixed;z-index:1200;min-width:236px;max-width:290px;padding:7px;border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:12px;box-shadow:0 14px 36px #05110c40;animation:soft-pop .14s var(--ease-emphasized)}
 .canvas-context button{width:100%;justify-content:flex-start;padding:7px 8px;gap:8px;font-size:13px}.canvas-context button svg{width:16px;height:16px}.canvas-context button:hover{background:var(--chip);color:var(--accent);translate:none}.canvas-context .context-title{font-size:11px;color:var(--hint);padding:5px 8px 4px;border-bottom:1px solid var(--line);margin-bottom:3px}.canvas-context .context-row{display:flex;align-items:center;gap:5px;padding:4px 7px;font-size:12px}.canvas-context .context-row>svg{width:15px;height:15px;color:var(--hint)}.canvas-context .context-row>span{flex:1}.canvas-context .context-row button{width:auto;min-width:28px;justify-content:center;padding:4px 6px;background:var(--surface)}.canvas-context .color-chip{width:18px!important;min-width:18px!important;height:18px;padding:0!important;border:1px solid var(--line)}.canvas-context .context-input{display:flex;align-items:center;gap:7px;padding:5px 7px}.canvas-context .context-input svg{width:15px;color:var(--hint)}.canvas-context .context-input input{flex:1;min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:5px;color:var(--fg);font:inherit}.canvas-context .danger{color:#e78f8b}
-.emoji-canvas-picker{position:absolute;left:50%;bottom:88px;translate:-50% 0;display:block;width:min(430px,calc(100% - 32px));max-height:300px;padding:10px 12px;overflow:auto;z-index:20}
-.emoji-canvas-group>span{display:block;color:var(--hint);font-size:11px;padding:3px 4px 5px}
-.emoji-canvas-group>div{display:grid;grid-template-columns:repeat(12,minmax(26px,1fr));gap:2px}
-.emoji-canvas-group button{min-width:0;min-height:30px;padding:2px;font:22px/1 "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif}
-.emoji-canvas-group button:hover{scale:1.08}
+.emoji-canvas-picker{position:absolute;left:50%;bottom:88px;translate:-50% 0;display:block;width:min(454px,calc(100% - 32px));max-height:320px;padding:8px 10px 10px;overflow:hidden;z-index:20}
+.emoji-canvas-tabs{display:flex;gap:3px;overflow:auto;padding:1px 1px 8px;border-bottom:1px solid var(--line);scrollbar-width:none}
+.emoji-canvas-tabs::-webkit-scrollbar{display:none}
+.emoji-canvas-tabs button{flex:none;min-height:28px;padding:5px 9px;font-size:12px;color:var(--hint);background:transparent}
+.emoji-canvas-tabs button[aria-selected=true]{background:var(--chip);color:var(--accent)}
+.emoji-canvas-grid{display:grid;grid-template-columns:repeat(10,minmax(30px,1fr));gap:3px;padding-top:8px;overflow:auto;max-height:250px;scrollbar-color:var(--thumb) transparent;scrollbar-width:thin}
+.emoji-canvas-grid button{min-width:0;min-height:34px;padding:2px;font:23px/1 "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif}
+.emoji-canvas-grid button:hover{scale:1.08}
 
 .workspace .card.entity-person{border-color:#8db6ff}.workspace .card.entity-project{border-color:#d9a86c}.workspace .card.entity-note{border-color:#87d4bd}
