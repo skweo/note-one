@@ -626,6 +626,7 @@ function App({initial}:{initial:Note[]}){
     function context(e:MouseEvent){
       const target=e.target instanceof Element?e.target:null
       if(!target?.closest('.app')||target.closest('.context-menu'))return
+      if(target.closest('.workspace'))return
       e.preventDefault()
       const editorSurface=target.closest('article,.document-frame')
       if(editorSurface&&current){

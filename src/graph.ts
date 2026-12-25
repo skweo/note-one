@@ -1,22 +1,28 @@
 import type { Edge, Node, Viewport } from '@xyflow/react'
 
-export const components=['电阻','电容','电感','二极管','LED','开关','电池','电压源','接地','接点'] as const
+export const components=['电阻','电容','电感','二极管','LED','开关','电池','电压源','接地','接点','保险丝','继电器','晶体管','运算放大器','灯泡'] as const
 export type ComponentName=typeof components[number]
-export type Card=Node<{text:string,image?:string,noteId?:string,topic?:boolean,parent?:string,part?:ComponentName,vertical?:boolean,vertex?:boolean},'card'>
-export type Graph={nodes:Card[],edges:Edge[]}
+export type EntityType='person'|'project'|'note'|'custom'
+export type ShapeType='triangle'|'pentagon'|'hexagon'|'star'|'emoji'|'stroke'
+export type Card=Node<{text:string,image?:string,noteId?:string,topic?:boolean,parent?:string,part?:ComponentName,vertical?:boolean,vertex?:boolean,rotation?:number,color?:string,fontColor?:string,fontSize?:number,bold?:boolean,entityType?:EntityType,shape?:ShapeType,emoji?:string,points?:string,active?:boolean,strokeWidth?:number,strokeOpacity?:number},'card'>
+export type Graph={nodes:Card[],edges:Edge[],background?:'dots'|'blank',snapToGrid?:boolean,mode?:'pan'|'select'}
 export type Board=Graph & {viewport?:Viewport}
 
 export function card(text:string,x:number,y:number,width=248,height=110):Card{
   return {id:crypto.randomUUID(),type:'card',position:{x,y},width,height,data:{text}}
 }
 
-export function serialise({nodes,edges}:Graph):Graph{
+export function serialise(board:Graph):Graph{
+  const {nodes,edges}=board
   return {
     nodes:nodes.map(({id,position,width,height,data})=>({id,type:'card',position,width,height,data})),
-    edges:edges.map(({id,source,target,sourceHandle,targetHandle,type,label})=>({
+    edges:edges.map(({id,source,target,sourceHandle,targetHandle,type,label,style,markerEnd,data})=>({
       id,source,target,sourceHandle,targetHandle,type:type==='smoothstep'||type==='step'?type:undefined,
-      label:typeof label==='string'?label:undefined
-    }))
+      label:typeof label==='string'?label:undefined,style,markerEnd,data
+    })),
+    background:board.background,
+    snapToGrid:board.snapToGrid,
+    mode:board.mode
   }
 }
 
