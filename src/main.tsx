@@ -596,6 +596,8 @@ function App({initial}:{initial:Note[]}){
     storeNote({...note,trash:true,updated:Date.now()})
     closeTab(note)
     if(noteId===id&&tabs.length<=1)select(active.find(n=>n.id!==noteId))
+    setMenu(false)
+    setContextMenu(null)
     notify('已移入回收站，可随时恢复')
   }
   function move(folder:string){
