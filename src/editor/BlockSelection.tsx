@@ -83,9 +83,11 @@ export function BlockSelection({editor}:{editor:BlockNoteEditor}){
     function move(target:number){
       const list=rows()
       const ids=new Set(selected())
-      const a=list.findIndex(r=>ids.has(r.nodes[0].attrs.id))
-      const b=list.length-[...list].reverse().findIndex(r=>ids.has(r.nodes[0].attrs.id))
-      if(a<0||target<0||target>list.length||(target>=a&&target<=b))return
+      const selectedIndexes=list.map((r,index)=>ids.has(r.nodes[0].attrs.id)?index:-1).filter(index=>index>=0)
+      if(!selectedIndexes.length)return
+      const a=Math.min(...selectedIndexes)
+      const b=Math.max(...selectedIndexes)+1
+      if(target<0||target>list.length||(target>=a&&target<=b))return
       const start=list[Math.min(a,target)].pos
       const end=list[Math.max(b,target)]?.pos??view.state.doc.content.size-1
       const chunk=list.slice(a,b)
