@@ -238,7 +238,7 @@ function App({initial}:{initial:Note[]}){
     if(!next){setRenameProject(null);return}
     if(next===from){setRenameProject(null);return}
     if(allFolders.includes(next)){notify('该项目已存在');return}
-    const affected=live.current.filter(n=>n.folder===from&&!n.trash)
+    const affected=live.current.filter(n=>n.folder===from)
     affected.forEach(n=>storeNote({...n,folder:next,updated:Date.now()}))
     setSidebarOrder(old=>{
       const notes={...old.notes,[next]:old.notes[from]||[]}
@@ -630,6 +630,7 @@ function App({initial}:{initial:Note[]}){
       const target=e.target instanceof Element?e.target:null
       if(!target?.closest('.app')||target.closest('.context-menu'))return
       if(target.closest('.workspace'))return
+      if(target.closest('input,textarea,select'))return
       e.preventDefault()
       const editorSurface=target.closest('article,.document-frame')
       if(editorSurface&&current){
