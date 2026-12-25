@@ -261,10 +261,10 @@ function Workspace({jump,theme,initial,save,notes,open,actions}:Props){
     n.data={...n.data,entityType}
     add(n)
   }
-  function addEmoji(emoji='😀'){
+  function addEmoji(emoji='😀',point?:{x:number,y:number}){
     const n=card(emoji,0,0,64,64)
     n.data={...n.data,shape:'emoji',emoji,fontSize:42}
-    add(n)
+    add(n,point)
     setEmojiPicker(false)
   }
   function closeMenu(){setMenu(null)}
@@ -405,15 +405,15 @@ function Workspace({jump,theme,initial,save,notes,open,actions}:Props){
         <p>将卡片边缘的圆点拖到另一张卡片的圆点。选中连线或卡片后按 Delete 删除。</p>
         <p>拖动背景平移，滚轮缩放。按 Ctrl + Z 撤销，Ctrl + Y 重做。</p></>}
     </div>}
-    {menu&&<div className="canvas-context" style={{left:Math.min(menu.x,window.innerWidth-270),top:Math.min(menu.y,window.innerHeight-420)}} onPointerDown={e=>e.stopPropagation()}>
+    {menu&&<div className="canvas-context" style={{left:Math.max(8,Math.min(menu.x,window.innerWidth-270)),top:Math.max(8,Math.min(menu.y,window.innerHeight-420))}} onPointerDown={e=>e.stopPropagation()}>
       {menu.kind==='node'&&(()=>{const n=live.current.nodes.find(item=>item.id===menu.id);if(!n)return null;return <>
-        <div className="context-title">{n.data.part||n.data.entityType||n.data.shape||'卡片'}</div>
+        <div className="context-title">{n.data.part||n.data.entityType||(n.data.shape==='emoji'?'Emoji':n.data.shape)||'卡片'}</div>
         <button onClick={()=>{edit(n.id);closeMenu()}}><SquarePen/>编辑文字</button>
         <div className="context-row"><Rotate3D/><span>旋转</span><button onClick={()=>rotateNode(n.id,90)}>90°</button><button onClick={()=>rotateNode(n.id,180)}>180°</button></div>
         <div className="context-row"><span>翻转</span><button onClick={()=>flipNode(n.id,'x')}>水平</button><button onClick={()=>flipNode(n.id,'y')}>垂直</button></div>
         <div className="context-row"><Type/><span>字号</span><button onClick={()=>updateNode(n.id,{fontSize:12})}>小</button><button onClick={()=>updateNode(n.id,{fontSize:16})}>中</button><button onClick={()=>updateNode(n.id,{fontSize:20})}>大</button></div>
-        <div className="context-row"><Palette/><span>颜色</span>{['#ffffff00','#d7f1e5','#dbe8ff','#ffe3c7','#f3d7e7'].map(c=><button key={c} className="color-chip" style={{background:c}} onClick={()=>updateNode(n.id,{color:c})}/>)}</div>
-        <div className="context-row"><span>文字</span>{['var(--fg)','#82ddbb','#f5c76b','#ff9a9a'].map(c=><button key={c} className="color-chip" style={{background:c}} onClick={()=>updateNode(n.id,{fontColor:c})}/>)}</div>
+        <div className="context-row"><Palette/><span>颜色</span>{[['#ffffff00','透明'],['#d7f1e5','薄荷'],['#dbe8ff','雾蓝'],['#ffe3c7','杏色'],['#f3d7e7','淡粉']].map(([c,label])=><button key={c} title={label} aria-label={label+'边框'} className="color-chip" style={{background:c}} onClick={()=>updateNode(n.id,{color:c})}/>)}</div>
+        <div className="context-row"><span>文字</span>{[['var(--fg)','默认'],['#82ddbb','薄荷'],['#f5c76b','金色'],['#ff9a9a','珊瑚']].map(([c,label])=><button key={c} title={label} aria-label={label+'文字'} className="color-chip" style={{background:c}} onClick={()=>updateNode(n.id,{fontColor:c})}/>)}</div>
         <button onClick={()=>updateNode(n.id,{bold:!n.data.bold})}><Bold/>加粗</button>
         {n.data.part==='LED'&&<button onClick={()=>updateNode(n.id,{active:!n.data.active})}><Power/>{n.data.active?'关闭发光':'打开发光'}</button>}
         {n.data.part==='开关'&&<button onClick={()=>updateNode(n.id,{active:!n.data.active})}><Power/>{n.data.active?'切换为断开':'切换为闭合'}</button>}
@@ -423,7 +423,7 @@ function Workspace({jump,theme,initial,save,notes,open,actions}:Props){
       {menu.kind==='edge'&&(()=>{const e=live.current.edges.find(item=>item.id===menu.id);if(!e)return null;return <>
         <div className="context-title">连线</div>
         <div className="context-row"><ArrowRight/><span>方向</span><button onClick={()=>setEdge(e.id,{markerEnd:{type:MarkerType.ArrowClosed,color:'var(--accent)'}})}>箭头</button><button onClick={()=>setEdge(e.id,{markerEnd:undefined})}>无箭头</button></div>
-        <div className="context-row"><span>颜色</span>{['#91a09d','var(--accent)','#f5c76b','#e98a9a','#8db6ff'].map(c=><button key={c} className="color-chip" style={{background:c}} onClick={()=>setEdge(e.id,{style:{...(e.style||{}),stroke:c}})}/>)}</div>
+        <div className="context-row"><span>颜色</span>{[['#91a09d','灰绿'],['var(--accent)','主题'],['#f5c76b','金色'],['#e98a9a','珊瑚'],['#8db6ff','雾蓝']].map(([c,label])=><button key={c} title={label} aria-label={label+'连线'} className="color-chip" style={{background:c}} onClick={()=>setEdge(e.id,{style:{...(e.style||{}),stroke:c}})}/>)}</div>
         <div className="context-row"><span>粗细</span><button onClick={()=>setEdge(e.id,{style:{...(e.style||{}),strokeWidth:1.5}})}>细</button><button onClick={()=>setEdge(e.id,{style:{...(e.style||{}),strokeWidth:3.5}})}>粗</button></div>
         <button onClick={()=>setEdge(e.id,{type:e.type==='smoothstep'?'default':'smoothstep'})}><Waypoints/>切换折线</button>
         <button onClick={()=>{addJunction(e.id);closeMenu()}}><Plus/>添加中间连接点</button>
@@ -433,7 +433,7 @@ function Workspace({jump,theme,initial,save,notes,open,actions}:Props){
       {menu.kind==='pane'&&<>
         <div className="context-title">画布</div>
         <button onClick={()=>{add(card('',0,0),{x:menu.x,y:menu.y});closeMenu()}}><SquarePen/>添加文字</button>
-        <button onClick={()=>{addEmoji();closeMenu()}}><Smile/>贴 Emoji</button>
+        <button onClick={()=>{addEmoji('😀',{x:menu.x,y:menu.y});closeMenu()}}><Smile/>贴 Emoji</button>
         <button onClick={()=>{commit({...live.current,background:graph.background==='blank'?'dots':'blank'});closeMenu()}}><Grid3X3/>切换背景</button>
       </>}
     </div>}

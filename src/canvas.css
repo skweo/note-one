@@ -69,7 +69,7 @@
 .workspace .react-flow__edge-textbg{fill:var(--bg)}
 .workspace .react-flow__edge-text{fill:var(--fg)}
 .workspace .card.shape-emoji{justify-content:center;border-radius:50%;font-size:42px;background:transparent;border:0;box-shadow:none}
-.emoji-node{display:block;line-height:1;font-size:42px}
+.emoji-node{display:block;line-height:1;font-size:inherit}
 .canvas-tools{right:18px;top:18px;translate:-58px 0;gap:2px}.canvas-tools svg{width:17px;height:17px}.canvas-tools button[aria-pressed=true]{background:var(--chip);color:var(--accent)}.canvas-tools i{width:1px;height:22px;background:var(--line);margin:0 3px}.background-dot{width:15px;height:15px;background-image:radial-gradient(currentColor 1px,transparent 1px);background-size:5px 5px}
 .entity-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px}.entity-grid button{flex-direction:column;align-items:center;justify-content:center;padding:8px;font-size:12px}.entity-grid svg{width:18px}
 .canvas-context{position:fixed;z-index:1200;min-width:236px;max-width:290px;padding:7px;border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:12px;box-shadow:0 14px 36px #05110c40;animation:soft-pop .14s var(--ease-emphasized)}
