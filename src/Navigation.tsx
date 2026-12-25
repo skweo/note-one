@@ -121,7 +121,7 @@ export function SearchDialog({pages,go,close}:{pages:Page[],go:Go,close:()=>void
     <section className="finder" role="dialog" aria-label="搜索笔记">
       <div className="modalHead">全局搜索<button title="关闭" onClick={close}><X/></button></div>
       <form onSubmit={e=>{e.preventDefault();const hit=hits[cursor];if(hit)go(hit.page.note,hit.part)}}>
-        <input autoFocus aria-label="搜索笔记" placeholder="标题、正文、标签、笔记本或画布，空格分隔多个关键词" value={query} onChange={e=>{type(e.target.value);move(0);more(60)}}
+        <input autoFocus aria-label="搜索笔记" placeholder="标题、正文、标签、项目或画布，空格分隔多个关键词" value={query} onChange={e=>{type(e.target.value);move(0);more(60)}}
           onKeyDown={e=>{
             if(e.nativeEvent.isComposing||!['ArrowDown','ArrowUp'].includes(e.key)||!hits.length)return
             e.preventDefault()

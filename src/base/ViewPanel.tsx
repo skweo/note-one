@@ -32,12 +32,12 @@ export function ViewPanel({initial,adding,folders,close,commit,remove}:Props){
         <label>页面打开方式<select value={draft.opening} onChange={e=>patch({opening:e.target.value as View['opening']})}>
           {['整页','侧边预览','居中预览'].map(x=><option key={x}>{x}</option>)}</select></label>
         {['看板','图表'].includes(mode)&&<label>分组依据<select value={draft.group==='无'?(mode==='看板'?'笔记本':'类型'):draft.group} onChange={e=>patch({group:e.target.value as View['group']})}>
-          {['类型','笔记本','收藏'].map(x=><option key={x}>{x}</option>)}</select></label>}
+          {['类型','笔记本','收藏'].map(x=><option key={x} value={x}>{x==='笔记本'?'项目':x}</option>)}</select></label>}
       </div>
       <div className="view-options">
         <label><span><Database/> 数据来源</span><select value={draft.source} onChange={e=>patch({source:e.target.value as View['source']})}>
           {['全部内容','仅页面','仅附件'].map(x=><option key={x}>{x}</option>)}</select></label>
-        <label>所在笔记本<select value={draft.folder} onChange={e=>patch({folder:e.target.value})}><option value="">全部笔记本</option>
+        <label>所在项目<select value={draft.folder} onChange={e=>patch({folder:e.target.value})}><option value="">全部项目</option>
           {folders.map(x=><option key={x}>{x}</option>)}</select></label>
       </div>
       {!adding&&<div className="panel-actions">

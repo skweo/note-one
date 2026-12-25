@@ -18,9 +18,11 @@ kbd{font-size:11px;padding:2px 5px;border:1px solid #151f191f;border-radius:4px}
 aside>button:not(.new) svg,footer svg{color:#66706a}
 .section,.modalHead{display:flex;align-items:center;justify-content:space-between}
 .section{margin:19px 4px 7px 10px;border-top:1px solid #e4e8e3;padding-top:18px;font-size:12px;color:#838b85;font-weight:600}
+.section-actions{display:flex;align-items:center;gap:2px}
 .app .section button,.app .folder button+button,.app .modalHead button,.app header>button,.app .popup>button{width:30px;height:30px;justify-content:center;padding:0}
 nav{overflow:auto;flex:1}
 .group{--tone:#49866e;margin-bottom:3px}
+.group.archived{opacity:.62}
 .tone1{--tone:#bc8e4a}.tone2{--tone:#648bb1}.tone3{--tone:#967fab}
 .folder{display:flex;align-items:center}
 .app .folder button:first-child{min-width:0;gap:8px;padding:0 5px;font-weight:500}

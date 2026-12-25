@@ -2,7 +2,7 @@ import { useCallback, useLayoutEffect, useEffect, useMemo, useRef, useState, laz
 import {Tabs,Outline,SearchDialog,pageOf,useJump,type Jump,type Go} from './Navigation'
 import {Wiki} from './editor/Wiki'
 import type {Page} from './knowledge'
-import { ListTree,Workflow,Table2,Sun,Moon,FolderSymlink,Settings,Pin } from 'lucide-react'
+import { ListTree,Workflow,Table2,Sun,Moon,FolderSymlink,Settings,Pin,PinOff,FolderCog,FolderOpen,Archive,FolderMinus, Pencil } from 'lucide-react'
 import {PreferencesDialog,usePreferences} from './Preferences'
 import {ImportCSV} from './ImportCSV'
 import {Base} from './base/Base'
@@ -22,7 +22,7 @@ import {SelectionToolbar} from './editor/Tools'
 import { zh } from '@blocknote/core/locales'
 import type { BlockNoteEditor } from '@blocknote/core'
 import '@blocknote/mantine/style.css'
-import { ArrowLeft, ArchiveRestore, BookOpen, Check, ChevronDown, ChevronRight, Clock3, Database, Download, Ellipsis, FileText, FolderClosed, FolderInput, FolderOpen, Image as Picture, PanelLeft, Plus, Redo2, Search, Star, Trash2, Undo2, Upload, X } from 'lucide-react'
+import { ArrowLeft, ArchiveRestore, BookOpen, Check, ChevronDown, ChevronRight, Clock3, Database, Download, Ellipsis, FileText, FolderClosed, FolderInput, Image as Picture, PanelLeft, Plus, Redo2, Search, Star, Trash2, Undo2, Upload, X } from 'lucide-react'
 import { createNote, download, loadNotes, parseBackup, readNote, save, saveBatch, type Note } from './storage'
 import { Landscape } from './Landscape'
 import './style.css'
@@ -38,14 +38,14 @@ import {local,mcp} from './local'
 const root=createRoot(document.getElementById('root')!)
 type Theme='light'|'dark'
 const time=(n:Note)=>new Date(n.updated).toLocaleString('zh-CN',{month:'long',day:'numeric',hour:'2-digit',minute:'2-digit'})
-type Modal='设置'|'搜索笔记'|'我的收藏'|'回收站'|'新建笔记本'|'移动到笔记本'|'备份与导入'|'本地文件夹'|null
-type SidebarOrder={folders:string[],notes:Record<string,string[]>}
+type Modal='设置'|'搜索笔记'|'我的收藏'|'回收站'|'新建项目'|'移动到项目'|'项目设置'|'备份与导入'|'本地文件夹'|null
+type SidebarOrder={folders:string[],notes:Record<string,string[]>,pinnedFolders:string[],archivedFolders:string[]}
 const sidebarOrderKey='note-one.sidebar.order'
 function readSidebarOrder():SidebarOrder{
   try{
     const value=JSON.parse(localStorage.getItem(sidebarOrderKey)||'null') as Partial<SidebarOrder>|null
-    return {folders:Array.isArray(value?.folders)?value.folders.filter(x=>typeof x==='string'):[],notes:value?.notes&&typeof value.notes==='object'?Object.fromEntries(Object.entries(value.notes).filter(([,ids])=>Array.isArray(ids)&&ids.every(id=>typeof id==='string'))):{}}
-  }catch{return {folders:[],notes:{}}}
+    return {folders:Array.isArray(value?.folders)?value.folders.filter(x=>typeof x==='string'):[],notes:value?.notes&&typeof value.notes==='object'?Object.fromEntries(Object.entries(value.notes).filter(([,ids])=>Array.isArray(ids)&&ids.every(id=>typeof id==='string'))):{},pinnedFolders:Array.isArray(value?.pinnedFolders)?value.pinnedFolders.filter(x=>typeof x==='string'):[],archivedFolders:Array.isArray(value?.archivedFolders)?value.archivedFolders.filter(x=>typeof x==='string'):[]}
+  }catch{return {folders:[],notes:{},pinnedFolders:[],archivedFolders:[]}}
 }
 
 async function uploadFile(file:File):Promise<string>{
@@ -197,10 +197,15 @@ function App({initial}:{initial:Note[]}){
   }
   const [sidebarOrder,setSidebarOrder]=useState<SidebarOrder>(readSidebarOrder)
   useEffect(()=>{localStorage.setItem(sidebarOrderKey,JSON.stringify(sidebarOrder))},[sidebarOrder])
+  const [showArchived,setShowArchived]=useState(false)
+  const allFolders=useMemo(()=>[...new Set([...sidebarOrder.folders,...active.map(n=>n.folder)])],[active,sidebarOrder.folders])
   const folders=useMemo(()=>{
-    const present=new Set(active.map(n=>n.folder))
-    return [...sidebarOrder.folders.filter(folder=>present.has(folder)),...Array.from(present).filter(folder=>!sidebarOrder.folders.includes(folder))]
-  },[active,sidebarOrder.folders])
+    const visible=[...sidebarOrder.folders,...allFolders.filter(folder=>!sidebarOrder.folders.includes(folder))]
+      .filter(folder=>showArchived||!sidebarOrder.archivedFolders.includes(folder))
+    const pinned=new Set(sidebarOrder.pinnedFolders)
+    const order=new Map(visible.map((folder,index)=>[folder,index]))
+    return visible.sort((a,b)=>(Number(pinned.has(b))-Number(pinned.has(a)))||(order.get(a)!-order.get(b)!))
+  },[allFolders,sidebarOrder.folders,sidebarOrder.pinnedFolders,sidebarOrder.archivedFolders,showArchived])
   function orderedNotes(folder:string){
     const list=active.filter(n=>n.folder===folder)
     const order=sidebarOrder.notes[folder]||[]
@@ -212,6 +217,62 @@ function App({initial}:{initial:Note[]}){
     })
   }
   function updateSidebarOrder(next:SidebarOrder){setSidebarOrder(next)}
+  function selectProject(folder:string){
+    setSelectedFolder(folder)
+    setExpanded(old=>old.includes(folder)?old:[...old,folder])
+  }
+  function createProject(name:string){
+    const next=name.trim()
+    if(!next)return
+    if(allFolders.includes(next)){notify('该项目已存在');return}
+    setSidebarOrder(old=>({...old,folders:[...old.folders,next]}))
+    selectProject(next)
+    show(null)
+    notify('项目已创建')
+  }
+  function renameFolder(from:string,to:string){
+    const next=to.trim()
+    if(!next){setRenameProject(null);return}
+    if(next===from){setRenameProject(null);return}
+    if(allFolders.includes(next)){notify('该项目已存在');return}
+    const affected=live.current.filter(n=>n.folder===from&&!n.trash)
+    affected.forEach(n=>storeNote({...n,folder:next,updated:Date.now()}))
+    setSidebarOrder(old=>{
+      const notes={...old.notes,[next]:old.notes[from]||[]}
+      delete notes[from]
+      return {...old,folders:old.folders.map(x=>x===from?next:x),notes,pinnedFolders:old.pinnedFolders.map(x=>x===from?next:x),archivedFolders:old.archivedFolders.map(x=>x===from?next:x)}
+    })
+    setSelectedFolder(next)
+    setExpanded(old=>old.map(x=>x===from?next:x))
+    setRenameProject(null)
+    setFolderMenu(null)
+    notify('项目已重命名')
+  }
+  function toggleProjectPin(folder:string){
+    setSidebarOrder(old=>({...old,pinnedFolders:old.pinnedFolders.includes(folder)?old.pinnedFolders.filter(x=>x!==folder):[...old.pinnedFolders,folder]}))
+    setFolderMenu(null)
+  }
+  function archiveProject(folder:string){
+    const archived=sidebarOrder.archivedFolders.includes(folder)
+    setSidebarOrder(old=>({...old,archivedFolders:archived?old.archivedFolders.filter(x=>x!==folder):[...old.archivedFolders,folder]}))
+    setFolderMenu(null)
+    if(!archived&&selectedFolder===folder)setSelectedFolder(folders.find(x=>x!==folder)||'')
+    notify(archived?'项目已恢复':'项目已归档')
+  }
+  function removeProject(folder:string){
+    const hasPages=active.some(n=>n.folder===folder)
+    if(hasPages){notify('请先移动或删除项目内的页面');setFolderMenu(null);return}
+    setSidebarOrder(old=>({...old,folders:old.folders.filter(x=>x!==folder),pinnedFolders:old.pinnedFolders.filter(x=>x!==folder),archivedFolders:old.archivedFolders.filter(x=>x!==folder)}))
+    setFolderMenu(null)
+    notify('项目已移除')
+  }
+  async function openProjectDirectory(){
+    try{
+      await local('open',{kind:'project'})
+      notify('已打开 Note One 项目目录')
+    }catch(e){notify(e instanceof Error?e.message:'无法打开项目目录')}
+    setFolderMenu(null)
+  }
   function moveSidebarItem<T>(items:T[],from:number,to:number){
     const next=items.slice(),[item]=next.splice(from,1)
     next.splice(Math.max(0,Math.min(to,next.length)),0,item)
@@ -249,6 +310,12 @@ function App({initial}:{initial:Note[]}){
     if(sourceFolder!==destinationFolder)storeNote({...note,folder:destinationFolder,updated:Date.now()})
   }
   const [expanded,setExpanded]=useState([current?.folder])
+  const [selectedFolder,setSelectedFolder]=useState(()=>current?.folder||folders[0]||'')
+  const [folderMenu,setFolderMenu]=useState<{folder:string,x:number,y:number}|null>(null)
+  const [renameProject,setRenameProject]=useState<string|null>(null)
+  useEffect(()=>{
+    if(current?.folder&&selectedFolder!==current.folder)setSelectedFolder(current.folder)
+  },[current?.folder])
   const [hidden,setHidden]=useState(false)
   const [menu,setMenu]=useState(false)
   const [modal,setModal]=useState<Modal>(null)
@@ -353,7 +420,7 @@ function App({initial}:{initial:Note[]}){
   async function applyMCPCommand(command:{op:string,args:Record<string,unknown>}){
     const args=command.args||{}
     if(command.op==='create_note'){
-      const n=createNote(typeof args.folder==='string'&&args.folder.trim()?args.folder:'我的笔记',typeof args.title==='string'?args.title:'')
+      const n=createNote(typeof args.folder==='string'&&args.folder.trim()?args.folder:(selectedFolder||'我的项目'),typeof args.title==='string'?args.title:'')
       if(typeof args.content==='string'&&args.content)n.body=[blockFromMCP(args) as never]
       storeNote(n)
       return
@@ -420,6 +487,7 @@ function App({initial}:{initial:Note[]}){
     newId.current=''
     if(n){
       localStorage.setItem('current',n.id)
+      setSelectedFolder(n.folder)
       setExpanded(old=>old.includes(n.folder)?old:[...old,n.folder])
     }
     show(null)
@@ -460,12 +528,13 @@ function App({initial}:{initial:Note[]}){
     const latest=live.current.find(n=>n.id===id)
     if(latest)storeNote({...latest,...p,updated:Date.now()})
   }
-  function add(folder=current?.folder||'我的笔记',board=false,base=false,favorite=false){
+  function add(folder=selectedFolder||current?.folder||folders[0]||'我的项目',board=false,base=false,favorite=false){
     const n=createNote(folder)
     n.favorite=favorite
     if(base)n.base={...defaults}
     if(board)n.board={nodes:[],edges:[]}
     storeNote(n)
+    selectProject(folder)
     select(n)
     newId.current=n.id
   }
@@ -483,7 +552,7 @@ function App({initial}:{initial:Note[]}){
   }
   function move(folder:string){
     patch({folder})
-    setExpanded(old=>[...old,folder])
+    selectProject(folder)
     show(null)
   }
   async function restore(f:File){
@@ -509,6 +578,7 @@ function App({initial}:{initial:Note[]}){
   useEffect(()=>{
     function outside(e:PointerEvent){
       if(!popup.current?.contains(e.target as Node))setMenu(false)
+      if(!(e.target as Element)?.closest?.('.project-context-menu'))setFolderMenu(null)
     }
     function keyboard(e:KeyboardEvent){
       if(e.isComposing)return
@@ -544,35 +614,36 @@ function App({initial}:{initial:Note[]}){
 
   const results=modal==='回收站'?notes.filter(n=>n.trash):modal==='我的收藏'?active.filter(n=>n.favorite):
     []
-  const folderDialog=modal==='移动到笔记本'||modal==='新建笔记本'
+  const folderDialog=modal==='移动到项目'||modal==='新建项目'
   return <div className={'app '+theme+' '+settings.classes+(desktop?' desktop':'')+(current?.board?' drawing':'')+(hidden?' compact':'')}>
     <button className="sidebar-toggle" title={hidden?'展开侧栏':'收起侧栏'} aria-label={hidden?'展开侧栏':'收起侧栏'} aria-expanded={!hidden} onClick={()=>setHidden(!hidden)}>
       {hidden?<PanelLeft/>:<ArrowLeft/>}
     </button>
     <div className="sidebar" inert={hidden}><aside>
       <div className="brand" aria-hidden="true" />
-      <button className="new" onClick={()=>add()}><Plus/>新建笔记<kbd>Ctrl Alt N</kbd></button>
+      <button className="new" onClick={()=>add()}><Plus/>新建页面<kbd>Ctrl Alt N</kbd></button>
       <button onClick={()=>add(undefined,true)}><Workflow/>新建画布</button>
       <button onClick={()=>add(undefined,false,true)}><Table2/>新建 Base</button>
       <button onClick={()=>show('搜索笔记')}><Search/>搜索笔记<kbd>Ctrl K</kbd></button>
       <button onClick={()=>show('我的收藏')}><Star/>我的收藏<small>{active.filter(n=>n.favorite).length}</small></button>
-      <div className="section">笔记本<button title="新建笔记本" onClick={()=>show('新建笔记本')}><Plus/></button></div>
+      <div className="section">项目<div className="section-actions"><button title="显示或隐藏已归档项目" aria-pressed={showArchived} onClick={()=>setShowArchived(!showArchived)}><Archive/></button><button title="新建项目" onClick={()=>show('新建项目')}><Plus/></button></div></div>
       <nav onDragOver={e=>e.preventDefault()}>{folders.map((folder,i)=>{
         const open=expanded.includes(folder)
         const list=orderedNotes(folder)
-        return <div key={folder} className={'group tone'+i%4}
+        return <div key={folder} className={'group tone'+i%4+(sidebarOrder.archivedFolders.includes(folder)?' archived':'')}
           onDragOver={e=>{if(e.dataTransfer.types.includes('text/plain'))e.preventDefault()}}
           onDrop={e=>handleSidebarDrop(e,{type:'folder',folder})}>
-          <div className="folder" draggable
+          <div className={'folder'+(selectedFolder===folder?' selected':'')} draggable
             onDragStart={e=>{e.stopPropagation();e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain','folder:'+folder);e.currentTarget.parentElement?.classList.add('dragging')}}
             onDragEnd={e=>e.currentTarget.parentElement?.classList.remove('dragging')}
+            onContextMenu={e=>{e.preventDefault();setSelectedFolder(folder);setFolderMenu({folder,x:e.clientX,y:e.clientY})}}
             onDragOver={e=>{e.preventDefault();e.stopPropagation();e.currentTarget.parentElement?.classList.add('drop-target')}}
             onDragLeave={e=>e.currentTarget.parentElement?.classList.remove('drop-target')}
             onDrop={e=>{e.preventDefault();e.stopPropagation();e.currentTarget.parentElement?.classList.remove('drop-target');const after=e.clientY>e.currentTarget.getBoundingClientRect().top+e.currentTarget.getBoundingClientRect().height/2;handleSidebarDrop(e,{type:'folder',folder,after})}}>
-            <button aria-expanded={open} onClick={()=>setExpanded(open?expanded.filter(f=>f!==folder):[...expanded,folder])}>
+            {renameProject===folder?<input className="project-rename" autoFocus defaultValue={folder} aria-label="重命名项目" onClick={e=>e.stopPropagation()} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();e.currentTarget.blur()}if(e.key==='Escape')setRenameProject(null)}} onBlur={e=>renameFolder(folder,e.currentTarget.value)}/>:<button aria-expanded={open} onClick={()=>{selectProject(folder);setExpanded(old=>old.includes(folder)?old.filter(f=>f!==folder):[...old,folder])}}>
               {open?<ChevronDown/>:<ChevronRight/>}{open?<FolderOpen/>:<FolderClosed/>}<span>{folder}</span>
-            </button>
-            <button title={'在“'+folder+'”中新建笔记'} onClick={()=>add(folder)}><Plus/></button>
+            </button>}
+            <button title={'在“'+folder+'”中新建页面'} onClick={()=>{selectProject(folder);add(folder)}}><Plus/></button>
           </div>
           <div className="folderList" inert={!open}><div>{list.map(n=>{
             const title=titleOf(n)
@@ -623,7 +694,7 @@ function App({initial}:{initial:Note[]}){
             <button title="更多操作" onClick={()=>setMenu(!menu)}><Ellipsis/></button>
             {menu&&<div className="menu">
               {!current.board&&!current.base&&<button onClick={()=>{patch({cover:!current.cover});setMenu(false)}}><Picture/>{current.cover?'移除封面':'添加山水封面'}</button>}
-              <button onClick={()=>show('移动到笔记本')}><FolderInput/>移动到笔记本</button>
+              <button onClick={()=>show('移动到项目')}><FolderInput/>移动到项目</button>
               {current.base?<button onClick={()=>show('备份与导入')}><Download/>备份全部数据</button>:current.board?<button onClick={()=>{
                 const links=new Set(current.board?.nodes.map(n=>n.data.noteId))
                 download(titleOf(current)+'.json',JSON.stringify({format:'note-one/1',notes:[current,...active.filter(n=>links.has(n.id))]}))
@@ -648,7 +719,7 @@ function App({initial}:{initial:Note[]}){
           storeNote(linked)
           return pageOf(linked)
         }} theme={theme} note={current} patch={patch} api={api} focusTitle={newId.current===id}/>:
-          <div className="empty"><BookOpen/><p>没有打开的页面</p><button className="new" onClick={()=>add()}>新建笔记</button></div>}
+          <div className="empty"><BookOpen/><p>没有打开的页面</p><button className="new" onClick={()=>add()}>新建页面</button></div>}
       </div>
       {outline&&current&&<Outline pages={pages} note={current} go={go} close={()=>{localStorage.setItem('outline','closed');setOutline(false)}}/>}
       </div>
@@ -660,7 +731,7 @@ function App({initial}:{initial:Note[]}){
           <button className="new" onClick={()=>{download('Note-One-'+Date.now()+'.json',JSON.stringify({format:'note-one/1',notes:live.current}));show(null)}}><Download/>导出全部笔记 (.json)</button>
           <button onClick={()=>file.current?.click()}><Upload/>导入备份为副本</button>
           <input type="file" accept=".json" hidden ref={file} onChange={e=>{const f=e.target.files?.[0];if(f)void restore(f);e.target.value=''}}/>
-          <ImportCSV folder={current?.folder||'我的笔记'} save={async note=>{
+          <ImportCSV folder={current?.folder||selectedFolder||'我的项目'} save={async note=>{
             await save(note)
             channel.current?.postMessage(note.id)
             live.current=[note,...live.current]
@@ -674,21 +745,37 @@ function App({initial}:{initial:Note[]}){
           {folderDialog&&<form onSubmit={e=>{
             e.preventDefault()
             if(folderDialog&&query.trim()){
-              if(modal==='移动到笔记本') move(query.trim())
-              else if(folders.includes(query.trim()))notify('该笔记本已存在')
-              else add(query.trim())
+              if(modal==='移动到项目') move(query.trim())
+              else createProject(query.trim())
             }
           }}>
-            <input autoFocus placeholder="输入笔记本名称" value={query} onChange={e=>setQuery(e.target.value)}/>
-            {folderDialog&&<button className="new" disabled={!query.trim()}>{modal==='移动到笔记本'?'移动':'创建'}</button>}
+            <input autoFocus placeholder="输入项目名称" value={query} onChange={e=>setQuery(e.target.value)}/>
+            {folderDialog&&<button className="new" disabled={!query.trim()}>{modal==='移动到项目'?'移动':'创建'}</button>}
           </form>}
-          {modal==='移动到笔记本'&&folders.map(f=><button key={f} onClick={()=>move(f)}><FolderClosed/>{f}</button>)}
+          {modal==='移动到项目'&&folders.map(f=><button key={f} onClick={()=>move(f)}><FolderClosed/>{f}</button>)}
+          {modal==='项目设置'&&selectedFolder&&<>
+            <p>项目内有 {active.filter(n=>n.folder===selectedFolder).length} 个页面。</p>
+            <button onClick={()=>{setRenameProject(selectedFolder);show(null)}}><Pencil/>重命名项目</button>
+            <button onClick={()=>{setSidebarOrder(old=>({...old,archivedFolders:old.archivedFolders.filter(x=>x!==selectedFolder)}));show(null);notify('项目已恢复')}}><Archive/>恢复项目</button>
+            <button onClick={()=>{setFolderMenu({folder:selectedFolder,x:window.innerWidth/2-100,y:window.innerHeight/2});show(null)}}><FolderCog/>打开项目操作菜单</button>
+          </>}
           {results.map(n=><button key={n.id} onClick={()=>{
             if(n.trash)storeNote({...n,trash:false})
             select(n)
           }}>{n.base?<Table2/>:n.board?<Workflow/>:<FileText/>}<span>{titleOf(n)}</span><small>{n.folder}</small>{n.trash&&<><ArchiveRestore/>恢复</>}</button>)}
           {!results.length&&!folderDialog&&<p>{modal==='回收站'?'回收站是空的':'点击笔记右上角的星标即可收藏'}</p>}
       </section>
+    </div>}
+    {folderMenu&&<div className="project-context-menu" style={{left:Math.min(folderMenu.x,window.innerWidth-250),top:Math.min(folderMenu.y,window.innerHeight-330)}} role="menu" onPointerDown={e=>e.stopPropagation()}>
+      <div className="context-title"><FolderOpen/> <span>{folderMenu.folder}</span></div>
+      <button onClick={()=>{selectProject(folderMenu.folder);add(folderMenu.folder);setFolderMenu(null)}}><Plus/>新建页面</button>
+      <button onClick={()=>{setRenameProject(folderMenu.folder);setFolderMenu(null)}}><Pencil/>重命名项目</button>
+      <button onClick={()=>toggleProjectPin(folderMenu.folder)}>{sidebarOrder.pinnedFolders.includes(folderMenu.folder)?<PinOff/>:<Pin/>}{sidebarOrder.pinnedFolders.includes(folderMenu.folder)?'取消置顶项目':'置顶项目'}</button>
+      <button onClick={()=>{selectProject(folderMenu.folder);setFolderMenu(null);show('项目设置')}}><FolderCog/>项目设置</button>
+      <button onClick={()=>void openProjectDirectory()}><FolderOpen/>打开项目目录</button>
+      <button onClick={()=>archiveProject(folderMenu.folder)}><Archive/>{sidebarOrder.archivedFolders.includes(folderMenu.folder)?'恢复项目':'归档项目'}</button>
+      <div className="context-separator"/>
+      <button className="error" onClick={()=>removeProject(folderMenu.folder)}><FolderMinus/>移除项目</button>
     </div>}
     {msg&&<div className="toast" role="status">{msg}</div>}
   </div>

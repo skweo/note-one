@@ -27,7 +27,7 @@ export function Relations({owner,source,notes,open,update,close}:Props){
         {bases.map(n=><option key={n.id} value={n.id}>{titleOf(n)} · {n.folder}</option>)}
       </select></label>
       <p>从「{view?.name}」视图勾选页面，对方可查看反向关联。</p>
-      <input type="search" autoFocus aria-label="筛选关联记录" placeholder="名称、标签或笔记本" value={query} onChange={e=>search(e.target.value)}/>
+      <input type="search" autoFocus aria-label="筛选关联记录" placeholder="名称、标签或项目" value={query} onChange={e=>search(e.target.value)}/>
       {visible.map(r=><div className="relation-row" key={r.id}>
         <label><input type="checkbox" checked={links.some(item=>item.source===source.id&&item.base===id&&item.target===r.id)} onChange={()=>toggle(r.note)}/>{r.name}</label>
         <button title={'打开 '+r.name} onClick={()=>open(r.note)}><ArrowUpRight/></button>

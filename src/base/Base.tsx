@@ -46,7 +46,7 @@ export function Base({owner,notes,config,save,update,open,create}:Props){
   const options=(label:string,key:keyof View,items:readonly string[],all?:string)=><label>{label}
     <select aria-label={label} value={String(key==='group'?group:c[key])} onChange={e=>setConfig({[key]:e.target.value})}>
       {all&&<option value="">{all}</option>}
-      {items.map(i=><option key={i}>{i}</option>)}
+      {items.map(i=><option key={i} value={i}>{i==='笔记本'?'项目':i}</option>)}
     </select></label>
   const tool=(name:string,icon:React.ReactNode,active=false)=><button aria-expanded={panel===name} className={active?'on':''} onClick={()=>set(panel===name?'':name)}>{icon}{name}</button>
   function updateRow(r:Entry,p:Partial<Note>){update({...r.note,...p,updated:Date.now()})}
@@ -131,18 +131,18 @@ export function Base({owner,notes,config,save,update,open,create}:Props){
       {panel==='分组'&&options('分组依据','group',cards||c.mode==='图表'?['类型','笔记本','收藏']:['无','类型','笔记本','收藏'])}
       {panel==='筛选'&&<>
         {options('文件类型','kind',['笔记','画布','Base','图片','附件'],'全部类型')}
-        {options('所在笔记本','folder',folders,'全部笔记本')}
+        {options('所在项目','folder',folders,'全部项目')}
         <label><input type="checkbox" checked={c.favorite} onChange={e=>setConfig({favorite:e.target.checked})}/>仅收藏</label>
       </>}
       {panel==='属性'&&<label><input type="checkbox" checked={c.relationsVisible!==false} onChange={e=>setConfig({relationsVisible:e.target.checked})}/>关联数据库</label>}
-      {panel==='属性'&&columns.map(k=><label key={k}><input type="checkbox" checked={c.visible.includes(k)} onChange={e=>setConfig({visible:e.target.checked?[...c.visible,k]:c.visible.filter(x=>x!==k)})}/>{k}</label>)}
-      {panel==='搜索'&&<input type="search" autoFocus aria-label="搜索当前视图" placeholder="名称、类型、标签或笔记本" value={c.search} onChange={e=>setConfig({search:e.target.value})}/>}
+      {panel==='属性'&&columns.map(k=><label key={k}><input type="checkbox" checked={c.visible.includes(k)} onChange={e=>setConfig({visible:e.target.checked?[...c.visible,k]:c.visible.filter(x=>x!==k)})}/>{k==='笔记本'?'项目':k}</label>)}
+      {panel==='搜索'&&<input type="search" autoFocus aria-label="搜索当前视图" placeholder="名称、类型、标签或项目" value={c.search} onChange={e=>setConfig({search:e.target.value})}/>}
       {panel==='新建'&&['笔记','画布','Base'].map(k=><button key={k} onClick={()=>create(c.folder||undefined,k==='画布',k==='Base',c.favorite)}><Plus/>{k}</button>)}
       <button className="reset" onClick={()=>{setConfig({...defaults,mode:c.mode,source:'全部内容'});set('')}}>重置视图</button>
     </div>}
     {c.search&&panel!=='搜索'&&<button onClick={()=>setConfig({search:''})}>清除搜索「{c.search}」 ×</button>}
     {!count&&<div className="empty">没有匹配的结果<button className="reset" onClick={clear}>清除所有条件</button></div>}
-    {cards?<div className="kanban">{[...groups].map(([title,items])=><div className="lane" key={title} title={group==='笔记本'?'将卡片拖至此列会更改所属笔记本':undefined}
+    {cards?<div className="kanban">{[...groups].map(([title,items])=><div className="lane" key={title} title={group==='笔记本'?'将卡片拖至此列会更改所属项目':undefined}
       onDragOver={e=>{if(drag)e.preventDefault()}} onDrop={e=>{e.preventDefault();drop(title)}}>
       <div className="lane-head"><strong>{title}</strong><small>{items.length}</small></div>
       {items.map(tile)}
@@ -156,7 +156,7 @@ export function Base({owner,notes,config,save,update,open,create}:Props){
         e.preventDefault()
         if(lane.trim()&&!groups.has(lane.trim())){setConfig({lanes:[...c.lanes,lane.trim()]});setLane(undefined)}
       }}>
-        <input autoFocus placeholder="笔记本名称" value={lane} onChange={e=>setLane(e.target.value)}/>
+        <input autoFocus placeholder="项目名称" value={lane} onChange={e=>setLane(e.target.value)}/>
         <button disabled={!lane.trim()||groups.has(lane.trim())}>添加</button>
         <button type="button" title="取消" onClick={()=>setLane(undefined)}><X/></button>
       </form>)}
@@ -164,7 +164,7 @@ export function Base({owner,notes,config,save,update,open,create}:Props){
     [...groups].map(([title,items])=><div key={title}>
       {title&&<h3>{title} <small>{items.length}</small></h3>}
       {c.mode==='表格'?<div className="tableWrap"><table><thead><tr>
-        {['名称',...c.visible].map(k=><th key={k}><button onClick={()=>setConfig({sort:k as BaseConfig['sort'],reverse:c.sort===k?!c.reverse:false})}>{k}{c.sort===k?(c.reverse?' ↓':' ↑'):''}</button></th>)}{c.relationsVisible!==false&&<th>关联数据库</th>}
+        {['名称',...c.visible].map(k=><th key={k}><button onClick={()=>setConfig({sort:k as BaseConfig['sort'],reverse:c.sort===k?!c.reverse:false})}>{k==='笔记本'?'项目':k}{c.sort===k?(c.reverse?' ↓':' ↑'):''}</button></th>)}{c.relationsVisible!==false&&<th>关联数据库</th>}
       </tr></thead>
       <tbody>{items.map(r=><tr key={r.id}><td>{link(r)}</td>{c.visible.map(k=><td key={k}>{field(r,k)}</td>)}{c.relationsVisible!==false&&<td>{related(r)}</td>}</tr>)}</tbody></table></div>:
       c.mode==='列表'?items.map(r=><div className="list-line" key={r.id}>{link(r)}{related(r)}{c.visible.map(k=><div key={k}>{field(r,k)}</div>)}</div>):

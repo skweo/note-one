@@ -17,6 +17,9 @@
 .doc-row.dragging,.group.dragging{opacity:.45;scale:.985}
 .group .folder[draggable=true]{cursor:grab}
 .group .folder[draggable=true]:active{cursor:grabbing}
+.group .folder.selected{background:var(--hover);border-radius:9px;box-shadow:inset 3px 0 0 var(--accent)}
+.group .folder.selected button:first-child{color:var(--fg)}
+.project-rename{min-width:0;flex:1;height:32px;margin:0 3px;border:1px solid var(--accent);border-radius:6px;padding:4px 8px;font:inherit;color:var(--fg);background:var(--bg);outline:none}
 .group.drop-target>.folder,.doc-row.drop-target{outline:1px dashed var(--accent);outline-offset:-1px;background:var(--chip);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 10%,transparent)}
 .app .doc-row .doc{flex:1;min-width:0;width:100%;padding-right:9px}
 .app .doc-row.pinned .doc{padding-right:61px}
@@ -33,3 +36,12 @@
 .app .doc-actions button[aria-pressed=true] svg{fill:currentColor}
 .app .doc-actions button:hover{background:color-mix(in srgb,var(--fg) 9%,transparent);color:var(--fg)}
 .app .doc-actions button:last-child:hover{background:#d448391a;color:light-dark(#b5382d,#ff9285)}
+.project-context-menu{position:fixed;z-index:5000;min-width:230px;padding:6px;background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:10px;box-shadow:0 14px 36px #0003;animation:soft-pop .14s var(--ease-emphasized)}
+.project-context-menu .context-title{display:flex;align-items:center;gap:9px;padding:8px 10px 9px;color:var(--hint);font-size:12px;border-bottom:1px solid var(--line);margin-bottom:4px}
+.project-context-menu .context-title svg{width:16px;height:16px;color:var(--accent)}
+.project-context-menu button{width:100%;height:34px;display:flex;align-items:center;gap:9px;padding:0 9px;border:0;border-radius:6px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.project-context-menu button:hover{background:var(--hover);translate:0 -1px}
+.project-context-menu button svg{width:16px;height:16px;color:var(--hint)}
+.project-context-menu button.error{color:#b04233}
+.project-context-menu button.error svg{color:currentColor}
+.context-separator{height:1px;background:var(--line);margin:5px 3px}
