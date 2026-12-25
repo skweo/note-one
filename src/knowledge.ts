@@ -6,6 +6,10 @@ export type Passage=Anchor & {text:string,level?:number,links:string[]}
 export type Page={note:Note,title:string,kind:string,parts:Passage[]}
 export type Hit={page:Page,part?:Passage,score:number}
 
+export function wikiLinkBlock(noteId:string,title:string){
+  return {type:'paragraph',content:[{type:'link',href:prefix+noteId,content:[{type:'text',text:'[['+title+']]'}]}]}
+}
+
 export function remapLinks(value:unknown,ids:Map<string,string>){
   if(!value||typeof value!=='object')return
   const obj=value as Record<string,unknown>

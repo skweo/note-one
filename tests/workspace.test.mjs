@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {mergeNote} from '../src/merge.ts'
-import {passages,search,remapLinks} from '../src/knowledge.ts'
+import {passages,search,remapLinks,wikiLinkBlock} from '../src/knowledge.ts'
 import {relationIndex} from '../src/base/model.ts'
 import {addBranch,layoutTopics,linkGraph,card,readBoard} from '../src/graph.ts'
 
@@ -38,6 +38,11 @@ test('links and nested blocks survive remapping and multi-keyword search',()=>{
   assert.deepEqual(search([page],'测量 示波器').map(h=>h.part.block),[1,2])
   assert.equal(search([page],'电路 传感器')[0].part.block,1)
   assert.equal(search([page],'电路','画布').length,0)
+})
+
+test('wiki link blocks are recognised as outgoing links',()=>{
+  const note={...original,body:[wikiLinkBlock('target','目标')]}
+  assert.deepEqual(passages(note)[0].links,['target'])
 })
 test('relations are bidirectional and scoped to their source and target Base',()=>{
   const a={id:'a',base:{},relations:[{source:'1',base:'b',target:'2'}]}

@@ -3,8 +3,15 @@ import {FolderOpen,FolderPlus,Archive,CodeXml,X} from 'lucide-react'
 import type { Note } from './storage'
 import {local} from './local'
 
+function readPinnedPaths(){
+  try{
+    const value=JSON.parse(localStorage.getItem('pinnedPaths')||'[]')
+    return Array.isArray(value)?[...new Set(value.filter((item):item is string=>typeof item==='string'&&Boolean(item.trim())))]:[]
+  }catch{return []}
+}
+
 export function Folders({notes}:{notes:Note[]}){
-  const [paths,setPaths]=useState<string[]>(()=>JSON.parse(localStorage.getItem('pinnedPaths')||'[]'))
+  const [paths,setPaths]=useState<string[]>(readPinnedPaths)
   const [autoBackupEnabled,setAutoBackupEnabled]=useState(()=>localStorage.getItem('autoBackupEnabled')!=='false')
   const [autoBackupPath,setAutoBackupPath]=useState(()=>localStorage.getItem('autoBackupPath')||'')
   const [input,setInput]=useState('')

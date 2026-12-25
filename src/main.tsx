@@ -1,7 +1,7 @@
 import { useCallback, useLayoutEffect, useEffect, useMemo, useRef, useState, lazy, Suspense } from 'react'
 import {Tabs,Outline,SearchDialog,pageOf,useJump,type Jump,type Go} from './Navigation'
 import {Wiki} from './editor/Wiki'
-import type {Page} from './knowledge'
+import {passages,wikiLinkBlock,type Page} from './knowledge'
 import { ListTree,Workflow,Table2,Sun,Moon,FolderSymlink,Settings,Pin,PinOff,FolderCog,FolderOpen,Archive,FolderMinus, Pencil, Copy, ExternalLink } from 'lucide-react'
 import {PreferencesDialog,usePreferences} from './Preferences'
 import {ImportCSV} from './ImportCSV'
@@ -492,7 +492,10 @@ function App({initial}:{initial:Note[]}){
     if(command.op==='link_notes'){
       const target=noteByIdOrTitle(args.targetId??args.targetTitle)
       if(!target)throw Error('找不到要链接的目标笔记')
-      storeNote({...note,body:[...note.body,{type:'paragraph',content:'[['+titleOf(target)+']]'} as never],updated:Date.now()})
+      const sourceHas=passages(note).some(part=>part.links.includes(target.id))
+      const targetHas=note.id===target.id||passages(target).some(part=>part.links.includes(note.id))
+      if(!sourceHas)storeNote({...note,body:[...note.body,wikiLinkBlock(target.id,titleOf(target)) as never],updated:Date.now()})
+      if(!targetHas)storeNote({...target,body:[...target.body,wikiLinkBlock(note.id,titleOf(note)) as never],updated:Date.now()})
       return
     }
     if(command.op==='delete_note'){
