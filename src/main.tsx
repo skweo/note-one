@@ -42,7 +42,7 @@ type Modal='设置'|'搜索笔记'|'我的收藏'|'回收站'|'新建项目'|'�
 type SidebarOrder={folders:string[],notes:Record<string,string[]>,pinnedFolders:string[],archivedFolders:string[],projectPaths:Record<string,string>}
 type ContextMenuState=
   | {kind:'project',folder:string,x:number,y:number}
-  | {kind:'note',noteId:string,x:number,y:number}
+  | {kind:'note',noteId:string,x:number,y:number,selectedText?:string}
   | {kind:'tab',noteId:string,x:number,y:number}
 const sidebarOrderKey='note-one.sidebar.order'
 function readSidebarOrder():SidebarOrder{
@@ -623,6 +623,16 @@ function App({initial}:{initial:Note[]}){
       if(!popup.current?.contains(e.target as Node))setMenu(false)
       if(!(e.target as Element)?.closest?.('.context-menu'))setContextMenu(null)
     }
+    function context(e:MouseEvent){
+      const target=e.target instanceof Element?e.target:null
+      if(!target?.closest('.app')||target.closest('.context-menu'))return
+      e.preventDefault()
+      const editorSurface=target.closest('article,.document-frame')
+      if(editorSurface&&current){
+        const selectedText=window.getSelection()?.toString().trim()||undefined
+        setContextMenu({kind:'note',noteId:current.id,x:e.clientX,y:e.clientY,selectedText})
+      }
+    }
     function keyboard(e:KeyboardEvent){
       if(e.isComposing)return
       if(e.key==='Escape'){show(null);return}
@@ -646,10 +656,12 @@ function App({initial}:{initial:Note[]}){
       }
     }
     document.addEventListener('pointerdown',outside)
+    document.addEventListener('contextmenu',context,true)
     window.addEventListener('keydown',keyboard,true)
     window.addEventListener('beforeunload',leave)
     return ()=>{
       document.removeEventListener('pointerdown',outside)
+      document.removeEventListener('contextmenu',context,true)
       window.removeEventListener('keydown',keyboard,true)
       window.removeEventListener('beforeunload',leave)
     }
@@ -847,11 +859,15 @@ function App({initial}:{initial:Note[]}){
       const pinned=!!note.pinnedAt
       const close=()=>setContextMenu(null)
       return <div className="context-menu context-menu-note" style={{left:Math.max(8,Math.min(contextMenu.x,window.innerWidth-276)),top:Math.max(8,Math.min(contextMenu.y,window.innerHeight-310))}} role="menu" onPointerDown={e=>e.stopPropagation()}>
-        <div className="context-menu-head"><div className="context-menu-heading"><span className="context-menu-icon"><FileText/></span><span><strong>{titleOf(note)}</strong><small>{note.folder}</small></span></div><button className="context-menu-close" aria-label="关闭菜单" onClick={close}><X/></button></div>
-        <div className="context-menu-label">页面操作</div>
-        <button onClick={()=>{select(note);close()}}><ExternalLink/><span>打开页面</span></button>
-        <button onClick={()=>togglePin(note.id)}>{pinned?<PinOff/>:<Pin/>}<span>{pinned?'取消置顶':'置顶页面'}</span></button>
+        <div className="context-menu-head"><div className="context-menu-heading"><span className="context-menu-icon">{note.board?<Workflow/>:note.base?<Table2/>:<FileText/>}</span><span><strong>{titleOf(note)}</strong><small>{note.folder} · {note.board?'画布':note.base?'Base':'页面'}</small></span></div><button className="context-menu-close" aria-label="关闭菜单" onClick={close}><X/></button></div>
+        <div className="context-menu-label">{note.board?'画布操作':note.base?'Base 操作':'页面操作'}</div>
+        <button onClick={()=>{select(note);close()}}><ExternalLink/><span>打开{note.board?'画布':note.base?'Base':'页面'}</span></button>
+        <button onClick={()=>togglePin(note.id)}>{pinned?<PinOff/>:<Pin/>}<span>{pinned?'取消置顶':`置顶${note.board?'画布':note.base?'Base':'页面'}`}</span></button>
         <button onClick={()=>{close();select(note);show('移动到项目')}}><FolderInput/><span>移动到项目</span></button>
+        {note.board&&<button onClick={()=>{const links=new Set(note.board?.nodes.map(node=>node.data.noteId));download(titleOf(note)+'.json',JSON.stringify({format:'note-one/1',notes:[note,...active.filter(item=>links.has(item.id))]}));close()}}><Download/><span>导出画布与引用笔记</span></button>}
+        {note.base&&<button onClick={()=>{close();show('备份与导入')}}><Download/><span>备份 Base 数据</span></button>}
+        {!note.board&&!note.base&&<button onClick={()=>{storeNote({...note,cover:!note.cover,updated:Date.now()});close()}}><Picture/><span>{note.cover?'移除封面':'添加封面'}</span></button>}
+        {contextMenu.selectedText&&<button onClick={()=>{void copyText(contextMenu.selectedText!,'已复制选中内容');close()}}><Copy/><span>复制选中内容</span></button>}
         <button onClick={()=>{void copyText(titleOf(note),'已复制页面标题');close()}}><Copy/><span>复制页面标题</span></button>
         <div className="context-separator"/>
         <button className="error" onClick={()=>trash(note.id)}><Trash2/><span>移入回收站</span></button>

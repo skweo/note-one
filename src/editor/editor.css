@@ -50,7 +50,7 @@ article .bn-block-content[data-content-type=codeBlock]>div>select>option{color:v
 .dark article pre .shiki{color:var(--shiki-dark)}
 .emoji-panel{
   --panel-fg:#25332c;--panel-bg:#fff;--panel-accent:#256249;--panel-chip:#e3f2e9;--panel-hint:#65756c;--panel-line:#e3ebe6;
-  width:390px;max-width:calc(100vw - 24px);height:344px;max-height:inherit;display:flex;flex-direction:column;
+  width:580px;max-width:calc(100vw - 24px);height:444px;max-height:inherit;display:flex;flex-direction:column;
   background:var(--panel-bg);color:var(--panel-fg);border:1px solid var(--panel-line);
   border-radius:14px;box-shadow:0 8px 30px #11291c24,0 2px 6px #11291c0a;overflow:hidden;
   font:14px/1.4 "Segoe UI","Microsoft YaHei UI",sans-serif
@@ -65,7 +65,7 @@ article .bn-block-content[data-content-type=codeBlock]>div>select>option{color:v
 .emoji-caption span{max-width:55%;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;font-size:12px;color:var(--panel-hint)}
 .emoji-caption button{height:28px;width:28px;font-size:18px}
 .emoji-list{display:grid;align-content:start;padding:0 5px 8px 10px;overflow:auto;flex:1;overscroll-behavior:contain;scrollbar-gutter:stable}
-.emoji-list button{height:36px}
+.emoji-list button{height:40px;font-size:26px}
 .emoji-list>div{grid-column:1/-1;text-align:center;padding:36px 0;color:var(--panel-hint)}
 .emoji-quick{border-top:1px solid var(--panel-line);padding:7px 9px;gap:2px}
 .emoji-quick button{flex:1;height:34px}
