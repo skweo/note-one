@@ -3,7 +3,7 @@ import { ReactFlow, ReactFlowProvider, Background, Handle, NodeResizer, Connecti
 import {Circuit} from './Circuit'
 import {passages} from './knowledge'
 import {titleOf} from './base/model'
-import {Network,GitFork,CircuitBoard,RotateCw,FileText, ImagePlus, Maximize, Minus, Plus, Scan, SquarePen, Trash2, Workflow, ExternalLink, CircleHelp, X, MousePointer2, Move, AlignLeft, AlignCenterVertical, AlignCenterHorizontal, Grid3X3, Eraser, Pencil, Brush, Shapes, Smile, UserRound, FolderKanban, Tag, Copy, Power, Rotate3D, Palette, Type, Bold, ArrowRight, Waypoints } from 'lucide-react'
+import {Network,GitFork,CircuitBoard,RotateCw,FileText, ImagePlus, Maximize, Minus, Plus, Scan, SquarePen, Trash2, Workflow, ExternalLink, CircleHelp, X, MousePointer2, Move, AlignLeft, AlignCenterVertical, AlignCenterHorizontal, Grid3X3, Smile, UserRound, FolderKanban, Tag, Copy, Power, Rotate3D, Palette, Type, Bold, ArrowRight, Waypoints } from 'lucide-react'
 import '@xyflow/react/dist/style.css'
 import { addBranch,layoutTopics,linkGraph,components,card, serialise, type Board, type Graph, type Card } from './graph'
 import { extractText, type Note } from './storage'
@@ -22,6 +22,19 @@ type Interaction={
 const Context=createContext<Interaction>(null!)
 const positions=[Position.Left,Position.Right,Position.Top,Position.Bottom]
 const edgesStyle={type:'default',style:{stroke:'#91a09d',strokeWidth:1.8},markerEnd:{type:MarkerType.ArrowClosed,color:'#91a09d',width:16,height:16}}
+const removedShapes=new Set(['triangle','pentagon','hexagon','star','stroke'])
+const emojiGroups=[
+  {label:'常用',items:['😀','😂','😍','🥳','🤔','😎','😭','😡','👍','👏','🔥','✨']},
+  {label:'人物',items:['👋','🙌','🙏','💪','🤝','👀','🧠','💡','🎉','❤️','💬','✅']},
+  {label:'自然',items:['🌱','🌿','🌸','🌈','☀️','🌙','⭐','❄️','🔥','🌊','🍀','🌍']},
+  {label:'物品',items:['📌','📎','📝','📚','💻','📱','🎨','🎵','📁','🔗','⚙️','🚀']}
+]
+function cleanBoard(board:Board):Graph{
+  const graph=serialise(board)
+  const nodes=graph.nodes.filter(n=>!removedShapes.has(n.data.shape||''))
+  const ids=new Set(nodes.map(n=>n.id))
+  return {...graph,nodes,edges:graph.edges.filter(e=>ids.has(e.source)&&ids.has(e.target))}
+}
 
 function CardView({id,data,selected,width,height}:NodeProps<Card>){
   const {editing,edit,change,notes,open}=useContext(Context)
@@ -29,19 +42,20 @@ function CardView({id,data,selected,width,height}:NodeProps<Card>){
   const active=editing===id
   const handles=data.part==='接地'?[Position.Top]:data.part&&data.part!=='接点'?
     (data.vertical?positions.slice(2):positions.slice(0,2)):positions
-  const style={color:data.fontColor||undefined,fontSize:data.fontSize?`${data.fontSize}px`:undefined,fontWeight:data.bold?700:undefined,background:data.color||undefined}
+  const style={color:data.fontColor||undefined,fontSize:data.fontSize?`${data.fontSize}px`:undefined,fontWeight:data.bold?700:undefined,borderColor:data.color||undefined}
   const shape=data.shape
-  const shapeContent=shape==='emoji'?<span className="emoji-node">{data.emoji||'😀'}</span>:shape==='stroke'?<svg className="stroke-node" viewBox={`0 0 ${Math.max(1,width||100)} ${Math.max(1,height||100)}`}><path d={data.points||'M 10 50 Q 50 10 90 50'} style={{strokeWidth:data.strokeWidth||3,opacity:data.strokeOpacity??1}} /></svg>:shape?<span className="shape-label">{data.text||'形状'}</span>:null
-  return <div className={'card'+(selected?' chosen':'')+(data.topic?' topic'+(data.parent?'':' central'):'')+(data.part?' electric':'')+(data.vertex?' vertex':'')+(data.entityType?' entity-'+data.entityType:'')+(shape?' shape-'+shape:'')+(data.active?' active':'')} style={style} onDoubleClick={e=>{
+  const shapeContent=shape==='emoji'?<span className="emoji-node">{data.emoji||'😀'}</span>:null
+  const visibleShape=shape==='emoji'?shape:undefined
+  return <div className={'card'+(selected?' chosen':'')+(data.topic?' topic'+(data.parent?'':' central'):'')+(data.part?' electric':'')+(data.vertex?' vertex':'')+(data.entityType?' entity-'+data.entityType:'')+(visibleShape?' shape-'+visibleShape:'')+(data.active?' active':'')} style={style} onDoubleClick={e=>{
     e.stopPropagation()
     if(linked)open(linked)
     else if(!data.image)edit(id)
   }}>
     <NodeResizer minWidth={148} minHeight={62} color="#87d4bd" isVisible={!!selected&&!active&&!data.part&&!data.topic} handleStyle={{width:8,height:8,borderRadius:3}}/>
     {handles.map(p=><Handle key={p} position={p} type="source" id={p} title="拖到另一张卡片的连接点"/>)}
-    {data.part&&<div className="component-body" style={{transform:`rotate(${data.rotation||0}deg)`}}><Circuit part={data.part} vertical={data.vertical} active={data.active}/>{data.active&&data.part==='LED'&&<span className="led-glow"/>}</div>}
+    {data.part&&<div className="component-body" style={{transform:`rotate(${data.rotation||0}deg) scale(${data.flipX?-1:1},${data.flipY?-1:1})`}}><Circuit part={data.part} vertical={data.vertical} active={data.active}/>{data.active&&data.part==='LED'&&<span className="led-glow"/>}</div>}
     {shapeContent}
-    {data.image?<img src={data.image} alt={data.text} draggable={false}/>:linked?
+    {shape==='emoji'?null:data.image?<img src={data.image} alt={data.text} draggable={false}/>:linked?
       <div className="citation">
         <button className="nodrag" title="打开原笔记" onClick={()=>open(linked)}><ExternalLink size={15}/></button>
         <b><FileText size={15}/>{linked.title||'无标题笔记'}</b>
@@ -62,18 +76,14 @@ const duration=()=>matchMedia('(prefers-reduced-motion: reduce)').matches||docum
 
 function Workspace({jump,theme,initial,save,notes,open,actions}:Props){
   const flow=useReactFlow<Card>()
-  const [graph,setGraph]=useState<Graph>(()=>serialise(initial))
+  const [graph,setGraph]=useState<Graph>(()=>cleanBoard(initial))
   const live=useRef(graph)
   const view=useRef(initial.viewport)
   const [editing,setEditing]=useState<string|null>(null)
   const [panel,setPanel]=useState<'notes'|'help'|'mind'|'circuit'|'graph'|null>(null)
+  const [emojiPicker,setEmojiPicker]=useState(false)
   const [menu,setMenu]=useState<{x:number,y:number,kind:'node'|'edge'|'pane',id?:string}|null>(null)
   const [mode,setMode]=useState<'pan'|'select'>(initial.mode||'pan')
-  const [tool,setTool]=useState<'none'|'pen'|'erase'>('none')
-  const [brush,setBrush]=useState<'pencil'|'marker'|'highlighter'>('pencil')
-  const drawing=useRef<{x:number,y:number}[]>([])
-  const drawingActive=useRef(false)
-  const [drawPreview,setDrawPreview]=useState('')
   const [error,setError]=useState('')
   const past=useRef<Graph[]>([])
   const future=useRef<Graph[]>([])
@@ -84,6 +94,9 @@ function Workspace({jump,theme,initial,save,notes,open,actions}:Props){
   const active=useRef(true)
   const saveRef=useRef(save)
   saveRef.current=save
+  useEffect(()=>{
+    if(initial.nodes.some(n=>removedShapes.has(n.data.shape||'')))saveRef.current({...graph,viewport:initial.viewport})
+  },[])
 
   useEffect(()=>{
     if(!jump?.node)return
@@ -202,9 +215,13 @@ function Workspace({jump,theme,initial,save,notes,open,actions}:Props){
     const g=live.current
     commit({...g,nodes:g.nodes.map(n=>n.id===id?{...n,data:{...n.data,...patch}}:n)})
   }
-  function rotateNode(id:string, amount=15){
+  function rotateNode(id:string, amount=90){
     const n=live.current.nodes.find(item=>item.id===id)
     if(n)updateNode(id,{rotation:((n.data.rotation||0)+amount+360)%360})
+  }
+  function flipNode(id:string,axis:'x'|'y'){
+    const n=live.current.nodes.find(item=>item.id===id)
+    if(n)updateNode(id,axis==='x'?{flipX:!n.data.flipX}:{flipY:!n.data.flipY})
   }
   function align(kind:'left'|'right'|'top'|'bottom'|'hcenter'|'vcenter'){
     const nodes=live.current.nodes.filter(n=>n.selected)
@@ -244,29 +261,13 @@ function Workspace({jump,theme,initial,save,notes,open,actions}:Props){
     n.data={...n.data,entityType}
     add(n)
   }
-  function addShape(shape:Card['data']['shape']){
-    const n=card(shape==='emoji'?'😀':'形状',0,0,130,100)
-    n.data={...n.data,shape,emoji:shape==='emoji'?'😀':undefined}
+  function addEmoji(emoji='😀'){
+    const n=card(emoji,0,0,64,64)
+    n.data={...n.data,shape:'emoji',emoji,fontSize:42}
     add(n)
+    setEmojiPicker(false)
   }
   function closeMenu(){setMenu(null)}
-  function strokePath(points:{x:number,y:number}[]){
-    if(!points.length)return ''
-    return points.map((p,i)=>`${i?'L':'M'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ')
-  }
-  function finishStroke(){
-    if(!drawingActive.current||drawing.current.length<2){drawingActive.current=false;drawing.current=[];setDrawPreview('');return}
-    const points=drawing.current
-    const minX=Math.min(...points.map(p=>p.x)),minY=Math.min(...points.map(p=>p.y)),maxX=Math.max(...points.map(p=>p.x)),maxY=Math.max(...points.map(p=>p.y))
-    const local=points.map(p=>({x:p.x-minX,y:p.y-minY}))
-    const n=card('',minX,minY,Math.max(48,maxX-minX+16),Math.max(48,maxY-minY+16))
-    const brushStyle={pencil:{width:3,opacity:.95},marker:{width:6,opacity:.9},highlighter:{width:12,opacity:.34}}[brush]
-    n.data={...n.data,shape:'stroke',points:strokePath(local),fontColor:'var(--fg)',strokeWidth:brushStyle.width,strokeOpacity:brushStyle.opacity}
-    const g=serialise(live.current)
-    n.selected=true
-    commit({...g,nodes:[...g.nodes,n]})
-    drawingActive.current=false;drawing.current=[];setDrawPreview('');setTool('none')
-  }
   function branch(from?:Card){
     const g=addBranch(serialise(live.current),from)
     const n=g.nodes.at(-1)!
@@ -297,16 +298,11 @@ function Workspace({jump,theme,initial,save,notes,open,actions}:Props){
         connectionMode={ConnectionMode.Loose} defaultEdgeOptions={edgesStyle}
         deleteKeyCode={null} zoomOnDoubleClick={false} selectionOnDrag={mode==='select'} panOnDrag={mode==='pan'} selectionMode={SelectionMode.Partial}
         snapToGrid={graph.snapToGrid!==false} snapGrid={[24,24]}
-        onDoubleClick={e=>{if(tool==='none'&&(e.target as HTMLElement).classList.contains('react-flow__pane'))add(card('',0,0),{x:e.clientX,y:e.clientY})}}
+        onDoubleClick={e=>{if((e.target as HTMLElement).classList.contains('react-flow__pane'))add(card('',0,0),{x:e.clientX,y:e.clientY})}}
         onPaneClick={()=>edit(null)}
         onPaneContextMenu={e=>{e.preventDefault();setMenu({kind:'pane',x:e.clientX,y:e.clientY})}}
         onNodeContextMenu={(e,n)=>{e.preventDefault();update({...live.current,nodes:live.current.nodes.map(item=>({...item,selected:item.id===n.id}))});setMenu({kind:'node',id:n.id,x:e.clientX,y:e.clientY})}}
         onEdgeContextMenu={(e,e2)=>{e.preventDefault();update({...live.current,edges:live.current.edges.map(item=>({...item,selected:item.id===e2.id}))});setMenu({kind:'edge',id:e2.id,x:e.clientX,y:e.clientY})}}
-        onNodeClick={(e,n)=>{if(tool==='erase'){e.preventDefault();commit({...live.current,nodes:live.current.nodes.filter(item=>item.id!==n.id),edges:live.current.edges.filter(edge=>edge.source!==n.id&&edge.target!==n.id)});setTool('none')}}}
-        onEdgeClick={(e,e2)=>{if(tool==='erase'){e.preventDefault();commit({...live.current,edges:live.current.edges.filter(edge=>edge.id!==e2.id)});setTool('none')}}}
-        onMouseDown={e=>{if(tool!=='pen'||!(e.target as HTMLElement).classList.contains('react-flow__pane'))return;drawingActive.current=true;const p=flow.screenToFlowPosition({x:e.clientX,y:e.clientY});drawing.current=[p];setDrawPreview(`M ${p.x} ${p.y}`)}}
-        onMouseMove={e=>{if(!drawingActive.current)return;const p=flow.screenToFlowPosition({x:e.clientX,y:e.clientY});drawing.current.push(p);setDrawPreview(strokePath(drawing.current))}}
-        onMouseUp={finishStroke}
         onMoveEnd={(_,v)=>{view.current=v;store(live.current)}}
         onNodesChange={changes=>{
           const g=live.current
@@ -330,7 +326,6 @@ function Workspace({jump,theme,initial,save,notes,open,actions}:Props){
         {graph.background!=='blank'&&<Background gap={24} size={1.2} color={theme==='dark'?'#444c4a':'#b8c9c0'}/>}
       </ReactFlow>
     </Context.Provider>
-    {drawPreview&&<svg className="draw-preview" style={{transform:`translate(${view.current?.x||0}px,${view.current?.y||0}px) scale(${view.current?.zoom||1})`,transformOrigin:'0 0'}}><path d={drawPreview}/></svg>}
     {!graph.nodes.length&&<div className="blank">
       <Workflow size={38} strokeWidth={1.4}/>
       <h2>双击空白处，写下第一张卡片</h2>
@@ -346,11 +341,6 @@ function Workspace({jump,theme,initial,save,notes,open,actions}:Props){
       <button title="框选模式" aria-pressed={mode==='select'} onClick={()=>{setMode('select');commit({...live.current,mode:'select'})}}><MousePointer2/></button>
       <button title="网格吸附" aria-pressed={graph.snapToGrid!==false} onClick={()=>commit({...live.current,snapToGrid:graph.snapToGrid===false})}><Grid3X3/></button>
       <button title="网格或空白背景" onClick={()=>commit({...live.current,background:graph.background==='blank'?'dots':'blank'})}><span className="background-dot"/></button>
-      <button title="铅笔" aria-pressed={tool==='pen'&&brush==='pencil'} onClick={()=>{setBrush('pencil');setTool(tool==='pen'&&brush==='pencil'?'none':'pen')}}><Pencil/></button>
-      <button title="记号笔" aria-pressed={tool==='pen'&&brush==='marker'} onClick={()=>{setBrush('marker');setTool('pen')}}><Brush/></button>
-      <button title="荧光笔" aria-pressed={tool==='pen'&&brush==='highlighter'} onClick={()=>{setBrush('highlighter');setTool('pen')}}><span className="highlighter-icon"/></button>
-      <button title="橡皮擦" aria-pressed={tool==='erase'} onClick={()=>setTool(tool==='erase'?'none':'erase')}><Eraser/></button>
-      <button title="贴 Emoji" onClick={()=>addShape('emoji')}><Smile/></button>
       {selected&&<><i/><button title="左对齐" onClick={()=>align('left')}><AlignLeft/></button><button title="水平居中" onClick={()=>align('hcenter')}><AlignCenterHorizontal/></button><button title="垂直居中" onClick={()=>align('vcenter')}><AlignCenterVertical/></button></>}
     </div>
     {panel==='graph'&&<div className="diagram-box">
@@ -372,10 +362,9 @@ function Workspace({jump,theme,initial,save,notes,open,actions}:Props){
         n.data.part=name
         add(n)
       }}><Circuit part={name}/>{name}</button>)}</div>
-      <div className="circuit-actions"><button onClick={()=>addShape('triangle')}>三角形</button><button onClick={()=>addShape('hexagon')}>六边形</button><button onClick={()=>addShape('star')}>星形</button></div>
       <p>拖动端点接线，右键元件设置名称、颜色、角度和互动状态。</p>
     </div>}
-    {picked?.data.part&&!['接地','接点'].includes(picked.data.part)&&<button className="rotate-part" onClick={()=>rotateNode(picked.id)}><RotateCw size={16}/>旋转元件</button>}
+    {picked?.data.part&&!['接地','接点'].includes(picked.data.part)&&<button className="rotate-part" onClick={()=>rotateNode(picked.id)}><RotateCw size={16}/>旋转 90°</button>}
     {wire&&<input className="edge-label" placeholder="输入连线说明" aria-label="连线说明" value={String(wire.label||'')} onChange={e=>{
       const g=live.current
       commit({...g,edges:g.edges.map(edge=>edge.id===wire.id?{...edge,label:e.target.value}:edge)})
@@ -392,10 +381,16 @@ function Workspace({jump,theme,initial,save,notes,open,actions}:Props){
       <button title="添加文字卡片" onClick={()=>add(card('',0,0))}><SquarePen/>文字</button>
       <button title="引用已有笔记" onClick={()=>setPanel(panel==='notes'?null:'notes')}><FileText/>笔记</button>
       <button title="插入图片" onClick={()=>file.current?.click()}><ImagePlus/>图片</button>
-      <button title="贴 Emoji" onClick={()=>addShape('emoji')}><Smile/>Emoji</button>
+      <button title="贴 Emoji" aria-expanded={emojiPicker} onClick={()=>setEmojiPicker(open=>!open)}><Smile/>Emoji</button>
       <input hidden type="file" accept="image/*" ref={file} onChange={e=>{const f=e.target.files?.[0];if(f)imageFile(f);e.target.value=''}}/>
       {selected&&<button title="删除选中项" onClick={remove}><Trash2/></button>}
     </div>
+    {emojiPicker&&<div className="emoji-canvas-picker dock" role="dialog" aria-label="选择 Emoji">
+      {emojiGroups.map(group=><div className="emoji-canvas-group" key={group.label}>
+        <span>{group.label}</span>
+        <div>{group.items.map(emoji=><button key={emoji} title={emoji} aria-label={emoji} onClick={()=>addEmoji(emoji)}>{emoji}</button>)}</div>
+      </div>)}
+    </div>}
     <div className="counts">{graph.nodes.length} 张卡片　·　{graph.edges.length} 条连线</div>
     {(panel==='help'||panel==='notes')&&<div className="panel">
       <button title="收起" onClick={()=>setPanel(null)}><X/></button>
@@ -414,7 +409,8 @@ function Workspace({jump,theme,initial,save,notes,open,actions}:Props){
       {menu.kind==='node'&&(()=>{const n=live.current.nodes.find(item=>item.id===menu.id);if(!n)return null;return <>
         <div className="context-title">{n.data.part||n.data.entityType||n.data.shape||'卡片'}</div>
         <button onClick={()=>{edit(n.id);closeMenu()}}><SquarePen/>编辑文字</button>
-        <button onClick={()=>{rotateNode(n.id);closeMenu()}}><Rotate3D/>旋转 15°</button>
+        <div className="context-row"><Rotate3D/><span>旋转</span><button onClick={()=>rotateNode(n.id,90)}>90°</button><button onClick={()=>rotateNode(n.id,180)}>180°</button></div>
+        <div className="context-row"><span>翻转</span><button onClick={()=>flipNode(n.id,'x')}>水平</button><button onClick={()=>flipNode(n.id,'y')}>垂直</button></div>
         <div className="context-row"><Type/><span>字号</span><button onClick={()=>updateNode(n.id,{fontSize:12})}>小</button><button onClick={()=>updateNode(n.id,{fontSize:16})}>中</button><button onClick={()=>updateNode(n.id,{fontSize:20})}>大</button></div>
         <div className="context-row"><Palette/><span>颜色</span>{['#ffffff00','#d7f1e5','#dbe8ff','#ffe3c7','#f3d7e7'].map(c=><button key={c} className="color-chip" style={{background:c}} onClick={()=>updateNode(n.id,{color:c})}/>)}</div>
         <div className="context-row"><span>文字</span>{['var(--fg)','#82ddbb','#f5c76b','#ff9a9a'].map(c=><button key={c} className="color-chip" style={{background:c}} onClick={()=>updateNode(n.id,{fontColor:c})}/>)}</div>
@@ -437,8 +433,7 @@ function Workspace({jump,theme,initial,save,notes,open,actions}:Props){
       {menu.kind==='pane'&&<>
         <div className="context-title">画布</div>
         <button onClick={()=>{add(card('',0,0),{x:menu.x,y:menu.y});closeMenu()}}><SquarePen/>添加文字</button>
-        <button onClick={()=>{addShape('triangle');closeMenu()}}><Shapes/>添加形状</button>
-        <button onClick={()=>{addShape('emoji');closeMenu()}}><Smile/>贴 Emoji</button>
+        <button onClick={()=>{addEmoji();closeMenu()}}><Smile/>贴 Emoji</button>
         <button onClick={()=>{commit({...live.current,background:graph.background==='blank'?'dots':'blank'});closeMenu()}}><Grid3X3/>切换背景</button>
       </>}
     </div>}

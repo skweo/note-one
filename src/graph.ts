@@ -3,8 +3,8 @@ import type { Edge, Node, Viewport } from '@xyflow/react'
 export const components=['电阻','电容','电感','二极管','LED','开关','电池','电压源','接地','接点','保险丝','继电器','晶体管','运算放大器','灯泡'] as const
 export type ComponentName=typeof components[number]
 export type EntityType='person'|'project'|'note'|'custom'
-export type ShapeType='triangle'|'pentagon'|'hexagon'|'star'|'emoji'|'stroke'
-export type Card=Node<{text:string,image?:string,noteId?:string,topic?:boolean,parent?:string,part?:ComponentName,vertical?:boolean,vertex?:boolean,rotation?:number,color?:string,fontColor?:string,fontSize?:number,bold?:boolean,entityType?:EntityType,shape?:ShapeType,emoji?:string,points?:string,active?:boolean,strokeWidth?:number,strokeOpacity?:number},'card'>
+export type ShapeType='emoji'
+export type Card=Node<{text:string,image?:string,noteId?:string,topic?:boolean,parent?:string,part?:ComponentName,vertical?:boolean,vertex?:boolean,rotation?:number,flipX?:boolean,flipY?:boolean,color?:string,fontColor?:string,fontSize?:number,bold?:boolean,entityType?:EntityType,shape?:ShapeType,emoji?:string,points?:string,active?:boolean,strokeWidth?:number,strokeOpacity?:number},'card'>
 export type Graph={nodes:Card[],edges:Edge[],background?:'dots'|'blank',snapToGrid?:boolean,mode?:'pan'|'select'}
 export type Board=Graph & {viewport?:Viewport}
 
