@@ -82,6 +82,7 @@ function Workspace({jump,theme,initial,save,notes,open,actions}:Props){
   const [editing,setEditing]=useState<string|null>(null)
   const [panel,setPanel]=useState<'notes'|'help'|'mind'|'circuit'|'graph'|null>(null)
   const [emojiPicker,setEmojiPicker]=useState(false)
+  const [emojiPoint,setEmojiPoint]=useState<{x:number,y:number} | undefined>()
   const [menu,setMenu]=useState<{x:number,y:number,kind:'node'|'edge'|'pane',id?:string}|null>(null)
   const [mode,setMode]=useState<'pan'|'select'>(initial.mode||'pan')
   const [error,setError]=useState('')
@@ -112,7 +113,10 @@ function Workspace({jump,theme,initial,save,notes,open,actions}:Props){
     const close=(e:PointerEvent)=>{
       const target=e.target as Element|null
       if(!target?.closest?.('.canvas-context'))setMenu(null)
-      if(!target?.closest?.('.emoji-canvas-picker')&&!target?.closest?.('[title="贴 Emoji"]'))setEmojiPicker(false)
+      if(!target?.closest?.('.emoji-canvas-picker')&&!target?.closest?.('[title="贴 Emoji"]')){
+        setEmojiPicker(false)
+        setEmojiPoint(undefined)
+      }
     }
     window.addEventListener('pointerdown',close)
     return ()=>window.removeEventListener('pointerdown',close)
@@ -159,7 +163,7 @@ function Workspace({jump,theme,initial,save,notes,open,actions}:Props){
     actions.current={undo:()=>history(true),redo:()=>history(false)}
     const keys=(e:KeyboardEvent)=>{
       if(e.isComposing||document.querySelector('[role=dialog]')||(e.target as HTMLElement).closest('input,textarea,[contenteditable=true]'))return
-      if(e.key==='Escape'){edit(null);setEmojiPicker(false);setMenu(null);return}
+      if(e.key==='Escape'){edit(null);setEmojiPicker(false);setEmojiPoint(undefined);setMenu(null);return}
       if(e.key==='Backspace'||e.key==='Delete'){e.preventDefault();remove()}
       if((e.ctrlKey||e.metaKey)&&['KeyZ','KeyY'].includes(e.code)){
         e.preventDefault()
@@ -268,8 +272,18 @@ function Workspace({jump,theme,initial,save,notes,open,actions}:Props){
   function addEmoji(emoji='😀',point?:{x:number,y:number}){
     const n=card(emoji,0,0,64,64)
     n.data={...n.data,shape:'emoji',emoji,fontSize:42}
-    add(n,point)
+    add(n,point??emojiPoint)
     setEmojiPicker(false)
+    setEmojiPoint(undefined)
+  }
+  function openEmoji(point?:{x:number,y:number}){
+    setEmojiPoint(point)
+    setEmojiPicker(true)
+    closeMenu()
+  }
+  function toggleEmoji(){
+    setEmojiPoint(undefined)
+    setEmojiPicker(open=>!open)
   }
   function closeMenu(){setMenu(null)}
   function branch(from?:Card){
@@ -385,7 +399,7 @@ function Workspace({jump,theme,initial,save,notes,open,actions}:Props){
       <button title="添加文字卡片" onClick={()=>add(card('',0,0))}><SquarePen/>文字</button>
       <button title="引用已有笔记" onClick={()=>setPanel(panel==='notes'?null:'notes')}><FileText/>笔记</button>
       <button title="插入图片" onClick={()=>file.current?.click()}><ImagePlus/>图片</button>
-      <button title="贴 Emoji" aria-expanded={emojiPicker} onClick={()=>setEmojiPicker(open=>!open)}><Smile/>Emoji</button>
+      <button title="贴 Emoji" aria-expanded={emojiPicker} onClick={toggleEmoji}><Smile/>Emoji</button>
       <input hidden type="file" accept="image/*" ref={file} onChange={e=>{const f=e.target.files?.[0];if(f)imageFile(f);e.target.value=''}}/>
       {selected&&<button title="删除选中项" onClick={remove}><Trash2/></button>}
     </div>
@@ -437,7 +451,7 @@ function Workspace({jump,theme,initial,save,notes,open,actions}:Props){
       {menu.kind==='pane'&&<>
         <div className="context-title">画布</div>
         <button onClick={()=>{add(card('',0,0),{x:menu.x,y:menu.y});closeMenu()}}><SquarePen/>添加文字</button>
-        <button onClick={()=>{addEmoji('😀',{x:menu.x,y:menu.y});closeMenu()}}><Smile/>贴 Emoji</button>
+        <button onClick={()=>openEmoji({x:menu.x,y:menu.y})}><Smile/>选择 Emoji</button>
         <button onClick={()=>{commit({...live.current,background:graph.background==='blank'?'dots':'blank'});closeMenu()}}><Grid3X3/>切换背景</button>
       </>}
     </div>}
