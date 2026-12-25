@@ -51,16 +51,10 @@ fn open_folder(path: &Path) -> Result<(), String> {
 fn pick_folder() -> Result<Option<String>, String> {
     #[cfg(target_os = "windows")]
     {
-        let script = "$ErrorActionPreference='Stop'; $shell=New-Object -ComObject Shell.Application; $choice=$shell.BrowseForFolder(0,'选择 Note One 项目工作区',0x51,17); if($choice){[Console]::Write($choice.Self.Path)}";
-        let output = Command::new("powershell.exe")
-            .args(["-NoProfile", "-NonInteractive", "-STA", "-Command", script])
-            .output()
-            .map_err(|_| "无法打开文件夹选择窗口。".to_string())?;
-        if !output.status.success() {
-            return Err("无法打开文件夹选择窗口。".into());
-        }
-        let path = String::from_utf8_lossy(&output.stdout).trim().to_string();
-        return Ok((!path.is_empty()).then_some(path));
+        return Ok(rfd::FileDialog::new()
+            .set_title("选择 Note One 项目工作区")
+            .pick_folder()
+            .map(|path| path.to_string_lossy().into_owned()));
     }
     #[cfg(not(target_os = "windows"))]
     {

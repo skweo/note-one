@@ -24,3 +24,4 @@ uuid = { version = "1.30", features = ["v4"] }
 log = "0.4"
 tauri = { version = "2.13.1", features = [] }
 tauri-plugin-log = "2"
+rfd = "0.15"
