@@ -42,8 +42,10 @@ function CardView({id,data,selected,width,height}:NodeProps<Card>){
   const {editing,edit,change,notes,open}=useContext(Context)
   const linked=notes.find(n=>n.id===data.noteId)
   const active=editing===id
+  const rotatedVertical=!!data.part&&((data.rotation||0)%180!==0)
+  const vertical=!!data.vertical||rotatedVertical
   const handles=data.part==='接地'?[Position.Top]:data.part&&data.part!=='接点'?
-    (data.vertical?positions.slice(2):positions.slice(0,2)):positions
+    (vertical?positions.slice(2):positions.slice(0,2)):positions
   const style={color:data.fontColor||undefined,fontSize:data.fontSize?`${data.fontSize}px`:undefined,fontWeight:data.bold?700:undefined,borderColor:data.color||undefined}
   const shape=data.shape
   const shapeContent=shape==='emoji'?<span className="emoji-node">{data.emoji||'😀'}</span>:null
