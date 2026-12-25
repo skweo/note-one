@@ -166,6 +166,12 @@ function Workspace({jump,theme,initial,save,notes,open,actions}:Props){
     active.current=true
     actions.current={undo:()=>history(true),redo:()=>history(false)}
     const keys=(e:KeyboardEvent)=>{
+      if(e.key==='Escape'&&document.querySelector('.emoji-canvas-picker')){
+        e.preventDefault()
+        setEmojiPicker(false)
+        setEmojiPoint(undefined)
+        return
+      }
       if(e.isComposing||document.querySelector('[role=dialog]')||(e.target as HTMLElement).closest('input,textarea,[contenteditable=true]'))return
       if(e.key==='Escape'){edit(null);setEmojiPicker(false);setEmojiPoint(undefined);setMenu(null);return}
       if(e.key==='Backspace'||e.key==='Delete'){e.preventDefault();remove()}
