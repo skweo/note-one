@@ -191,7 +191,7 @@ function App({initial}:{initial:Note[]}){
       const next=old.slice(),fromIndex=next.indexOf(from),toIndex=next.indexOf(to)
       if(fromIndex<0||toIndex<0||fromIndex===toIndex)return old
       next.splice(fromIndex,1)
-      next.splice(toIndex,0,from)
+      next.splice(fromIndex<toIndex?toIndex-1:toIndex,0,from)
       return next
     })
   }
@@ -324,7 +324,10 @@ function App({initial}:{initial:Note[]}){
       const nextFolders=folders.slice(),from=nextFolders.indexOf(source),to=nextFolders.indexOf(target.folder)
       if(from<0||to<0)return
       const insert=to+(target.after?1:0)-(from<to?1:0)
-      updateSidebarOrder({...sidebarOrder,folders:moveSidebarItem(nextFolders,from,insert)})
+      const reordered=moveSidebarItem(nextFolders,from,insert)
+      const hidden=sidebarOrder.folders.filter(folder=>!nextFolders.includes(folder))
+      const discovered=allFolders.filter(folder=>!nextFolders.includes(folder)&&!hidden.includes(folder))
+      updateSidebarOrder({...sidebarOrder,folders:[...reordered,...hidden,...discovered]})
       return
     }
     if(kind!=='note')return
