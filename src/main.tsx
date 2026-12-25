@@ -12,7 +12,7 @@ import {useMath} from './math/Math'
 import {formula,tokens} from './math/latex'
 import { useFolding } from './folding'
 const Canvas=lazy(()=>import('./Canvas'))
-import { createRoot } from 'react-dom/client'
+import { createRoot,type Root } from 'react-dom/client'
 import { BlockNoteView } from '@blocknote/mantine'
 import { FormattingToolbarController, useCreateBlockNote } from '@blocknote/react'
 import {schema,highlight} from './editor/code'
@@ -35,7 +35,15 @@ import {SidebarResize} from './SidebarResize'
 import './base/views.css'
 import {local,mcp} from './local'
 
-const root=createRoot(document.getElementById('root')!)
+const rootHost=window as Window & {__noteOneRoot?:Root}
+const root=rootHost.__noteOneRoot??createRoot(document.getElementById('root')!)
+rootHost.__noteOneRoot=root
+if(import.meta.hot){
+  import.meta.hot.dispose(()=>{
+    root.unmount()
+    delete rootHost.__noteOneRoot
+  })
+}
 type Theme='light'|'dark'
 const time=(n:Note)=>new Date(n.updated).toLocaleString('zh-CN',{month:'long',day:'numeric',hour:'2-digit',minute:'2-digit'})
 type Modal='设置'|'搜索笔记'|'我的收藏'|'回收站'|'新建项目'|'移动到项目'|'项目设置'|'备份与导入'|'本地文件夹'|null
