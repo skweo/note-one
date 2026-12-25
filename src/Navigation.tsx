@@ -11,12 +11,13 @@ export type Go=(n:Note,at?:Anchor)=>void
 export type Jump=Anchor & {id:string}
 const icon=(n:Note)=>n.base?<Table2/>:n.board?<Workflow/>:<FileText/>
 
-export function Tabs({tabs,id,go,close,add,reorder}:{tabs:Note[],id?:string,go:Go,close:(n:Note)=>void,add:()=>void,reorder:(from:string,to:string)=>void}){
+export function Tabs({tabs,id,go,close,add,reorder,onContextMenu}:{tabs:Note[],id?:string,go:Go,close:(n:Note)=>void,add:()=>void,reorder:(from:string,to:string)=>void,onContextMenu?:(note:Note,x:number,y:number)=>void}){
   const strip=useRef<HTMLDivElement>(null)
   const [dragging,setDragging]=useState<string>()
   useLayoutEffect(()=>{strip.current?.querySelector('[aria-selected=true]')?.scrollIntoView({block:'nearest',inline:'nearest'})},[id])
   return <div className="page-tabs" role="tablist" aria-label="打开的页面" ref={strip}>
     {tabs.map(n=><div key={n.id} draggable className={(n.id===id?'active ':'')+(dragging===n.id?'dragging':'')}
+      onContextMenu={e=>{e.preventDefault();onContextMenu?.(n,e.clientX,e.clientY)}}
       onDragStart={e=>{setDragging(n.id);e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',n.id)}}
       onDragEnd={()=>setDragging(undefined)}
       onDragOver={e=>{e.preventDefault();e.dataTransfer.dropEffect='move'}}

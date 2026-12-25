@@ -2,7 +2,7 @@ import { useCallback, useLayoutEffect, useEffect, useMemo, useRef, useState, laz
 import {Tabs,Outline,SearchDialog,pageOf,useJump,type Jump,type Go} from './Navigation'
 import {Wiki} from './editor/Wiki'
 import type {Page} from './knowledge'
-import { ListTree,Workflow,Table2,Sun,Moon,FolderSymlink,Settings,Pin,PinOff,FolderCog,FolderOpen,Archive,FolderMinus, Pencil } from 'lucide-react'
+import { ListTree,Workflow,Table2,Sun,Moon,FolderSymlink,Settings,Pin,PinOff,FolderCog,FolderOpen,Archive,FolderMinus, Pencil, Copy, ExternalLink } from 'lucide-react'
 import {PreferencesDialog,usePreferences} from './Preferences'
 import {ImportCSV} from './ImportCSV'
 import {Base} from './base/Base'
@@ -40,6 +40,10 @@ type Theme='light'|'dark'
 const time=(n:Note)=>new Date(n.updated).toLocaleString('zh-CN',{month:'long',day:'numeric',hour:'2-digit',minute:'2-digit'})
 type Modal='设置'|'搜索笔记'|'我的收藏'|'回收站'|'新建项目'|'移动到项目'|'项目设置'|'备份与导入'|'本地文件夹'|null
 type SidebarOrder={folders:string[],notes:Record<string,string[]>,pinnedFolders:string[],archivedFolders:string[],projectPaths:Record<string,string>}
+type ContextMenuState=
+  | {kind:'project',folder:string,x:number,y:number}
+  | {kind:'note',noteId:string,x:number,y:number}
+  | {kind:'tab',noteId:string,x:number,y:number}
 const sidebarOrderKey='note-one.sidebar.order'
 function readSidebarOrder():SidebarOrder{
   try{
@@ -246,25 +250,25 @@ function App({initial}:{initial:Note[]}){
     setSelectedFolder(next)
     setExpanded(old=>old.map(x=>x===from?next:x))
     setRenameProject(null)
-    setFolderMenu(null)
+    setContextMenu(null)
     notify('项目已重命名')
   }
   function toggleProjectPin(folder:string){
     setSidebarOrder(old=>({...old,pinnedFolders:old.pinnedFolders.includes(folder)?old.pinnedFolders.filter(x=>x!==folder):[...old.pinnedFolders,folder]}))
-    setFolderMenu(null)
+    setContextMenu(null)
   }
   function archiveProject(folder:string){
     const archived=sidebarOrder.archivedFolders.includes(folder)
     setSidebarOrder(old=>({...old,archivedFolders:archived?old.archivedFolders.filter(x=>x!==folder):[...old.archivedFolders,folder]}))
-    setFolderMenu(null)
+    setContextMenu(null)
     if(!archived&&selectedFolder===folder)setSelectedFolder(folders.find(x=>x!==folder)||'')
     notify(archived?'项目已恢复':'项目已归档')
   }
   function removeProject(folder:string){
     const hasPages=active.some(n=>n.folder===folder)
-    if(hasPages){notify('请先移动或删除项目内的页面');setFolderMenu(null);return}
+    if(hasPages){notify('请先移动或删除项目内的页面');setContextMenu(null);return}
     setSidebarOrder(old=>{const projectPaths={...old.projectPaths};delete projectPaths[folder];return {...old,folders:old.folders.filter(x=>x!==folder),pinnedFolders:old.pinnedFolders.filter(x=>x!==folder),archivedFolders:old.archivedFolders.filter(x=>x!==folder),projectPaths}})
-    setFolderMenu(null)
+    setContextMenu(null)
     notify('项目已移除')
   }
   async function chooseFolder(){
@@ -302,7 +306,7 @@ function App({initial}:{initial:Note[]}){
       await local('open',{kind:'custom',path})
       notify('已打开项目文件夹')
     }catch(e){notify(e instanceof Error?e.message:'无法打开项目文件夹')}
-    setFolderMenu(null)
+    setContextMenu(null)
   }
   function moveSidebarItem<T>(items:T[],from:number,to:number){
     const next=items.slice(),[item]=next.splice(from,1)
@@ -342,7 +346,7 @@ function App({initial}:{initial:Note[]}){
   }
   const [expanded,setExpanded]=useState([current?.folder])
   const [selectedFolder,setSelectedFolder]=useState(()=>current?.folder||folders[0]||'')
-  const [folderMenu,setFolderMenu]=useState<{folder:string,x:number,y:number}|null>(null)
+  const [contextMenu,setContextMenu]=useState<ContextMenuState|null>(null)
   const [renameProject,setRenameProject]=useState<string|null>(null)
   const [renameDraft,setRenameDraft]=useState('')
   const [projectWorkspacePath,setProjectWorkspacePath]=useState('')
@@ -405,6 +409,9 @@ function App({initial}:{initial:Note[]}){
     setMsg(message)
     window.clearTimeout(timer.current)
     timer.current=window.setTimeout(()=>setMsg(''),3000)
+  }
+  async function copyText(text:string,message:string){
+    try{await navigator.clipboard.writeText(text);notify(message)}catch{notify('无法复制到剪贴板')}
   }
   async function autoBackup(){
     if(localStorage.getItem('autoBackupEnabled')==='false')return
@@ -614,7 +621,7 @@ function App({initial}:{initial:Note[]}){
   useEffect(()=>{
     function outside(e:PointerEvent){
       if(!popup.current?.contains(e.target as Node))setMenu(false)
-      if(!(e.target as Element)?.closest?.('.project-context-menu'))setFolderMenu(null)
+      if(!(e.target as Element)?.closest?.('.context-menu'))setContextMenu(null)
     }
     function keyboard(e:KeyboardEvent){
       if(e.isComposing)return
@@ -672,7 +679,7 @@ function App({initial}:{initial:Note[]}){
           <div className={'folder'+(selectedFolder===folder?' selected':'')} draggable
             onDragStart={e=>{e.stopPropagation();e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain','folder:'+folder);e.currentTarget.parentElement?.classList.add('dragging')}}
             onDragEnd={e=>e.currentTarget.parentElement?.classList.remove('dragging')}
-            onContextMenu={e=>{e.preventDefault();setSelectedFolder(folder);setFolderMenu({folder,x:e.clientX,y:e.clientY})}}
+            onContextMenu={e=>{e.preventDefault();setSelectedFolder(folder);setContextMenu({kind:'project',folder,x:e.clientX,y:e.clientY})}}
             onDragOver={e=>{e.preventDefault();e.stopPropagation();e.currentTarget.parentElement?.classList.add('drop-target')}}
             onDragLeave={e=>e.currentTarget.parentElement?.classList.remove('drop-target')}
             onDrop={e=>{e.preventDefault();e.stopPropagation();e.currentTarget.parentElement?.classList.remove('drop-target');const after=e.clientY>e.currentTarget.getBoundingClientRect().top+e.currentTarget.getBoundingClientRect().height/2;handleSidebarDrop(e,{type:'folder',folder,after})}}>
@@ -685,6 +692,7 @@ function App({initial}:{initial:Note[]}){
             const title=titleOf(n)
             const pin=n.pinnedAt?'取消置顶':'置顶'
             return <div key={n.id} draggable className={'doc-row'+(n.id===id?' current':'')+(n.pinnedAt?' pinned':'')}
+              onContextMenu={e=>{e.preventDefault();setContextMenu({kind:'note',noteId:n.id,x:e.clientX,y:e.clientY})}}
               onDragStart={e=>{e.stopPropagation();e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain','note:'+n.id);e.currentTarget.classList.add('dragging')}}
               onDragEnd={e=>e.currentTarget.classList.remove('dragging')}
               onDragOver={e=>{e.preventDefault();e.stopPropagation();e.currentTarget.classList.add('drop-target')}}
@@ -744,7 +752,8 @@ function App({initial}:{initial:Note[]}){
           </div>
         </>}
       </header>
-      <Tabs tabs={tabs} id={id} close={closeTab} go={go} add={()=>add()} reorder={reorderTabs}/>
+      <Tabs tabs={tabs} id={id} close={closeTab} go={go} add={()=>add()} reorder={reorderTabs}
+        onContextMenu={(note,x,y)=>setContextMenu({kind:'tab',noteId:note.id,x,y})}/>
       {stale&&id&&<button className="sync-notice" disabled={saving||failed} onClick={()=>void sync(id,true)}>此页在其他窗口有更新，点击载入最新内容</button>}
       <div className="document-frame">
       <div className="scroll" ref={scroller} key={id+'-'+revision}>
@@ -802,7 +811,7 @@ function App({initial}:{initial:Note[]}){
             <p>{sidebarOrder.projectPaths[selectedFolder]||'尚未设置工作区'}</p>
             <button onClick={async()=>{const path=await chooseProjectWorkspace(selectedFolder);if(path)notify('项目工作区已更新')}}><FolderOpen/>设置工作区</button>
             <button onClick={()=>{setSidebarOrder(old=>({...old,archivedFolders:old.archivedFolders.filter(x=>x!==selectedFolder)}));show(null);notify('项目已恢复')}}><Archive/>恢复项目</button>
-            <button onClick={()=>{setFolderMenu({folder:selectedFolder,x:window.innerWidth/2-100,y:window.innerHeight/2});show(null)}}><FolderCog/>打开项目操作菜单</button>
+            <button onClick={()=>{setContextMenu({kind:'project',folder:selectedFolder,x:window.innerWidth/2-100,y:window.innerHeight/2});show(null)}}><FolderCog/>打开项目操作菜单</button>
           </>}
           {results.map(n=><button key={n.id} onClick={()=>{
             if(n.trash)storeNote({...n,trash:false})
@@ -811,17 +820,56 @@ function App({initial}:{initial:Note[]}){
           {!results.length&&!folderDialog&&<p>{modal==='回收站'?'回收站是空的':'点击笔记右上角的星标即可收藏'}</p>}
       </section>
     </div>}
-    {folderMenu&&<div className="project-context-menu" style={{left:Math.min(folderMenu.x,window.innerWidth-250),top:Math.min(folderMenu.y,window.innerHeight-330)}} role="menu" onPointerDown={e=>e.stopPropagation()}>
-      <div className="context-title"><FolderOpen/> <span>{folderMenu.folder}</span></div>
-      <button onClick={()=>{selectProject(folderMenu.folder);add(folderMenu.folder);setFolderMenu(null)}}><Plus/>新建页面</button>
-      <button onClick={()=>{setRenameDraft(folderMenu.folder);setRenameProject(folderMenu.folder);setFolderMenu(null)}}><Pencil/>重命名项目</button>
-      <button onClick={()=>toggleProjectPin(folderMenu.folder)}>{sidebarOrder.pinnedFolders.includes(folderMenu.folder)?<PinOff/>:<Pin/>}{sidebarOrder.pinnedFolders.includes(folderMenu.folder)?'取消置顶项目':'置顶项目'}</button>
-      <button onClick={()=>{selectProject(folderMenu.folder);setFolderMenu(null);show('项目设置')}}><FolderCog/>项目设置</button>
-      <button onClick={()=>void openProjectDirectory(folderMenu.folder)}><FolderOpen/>{sidebarOrder.projectPaths[folderMenu.folder]?'打开项目文件夹':'设置项目工作区'}</button>
-      <button onClick={()=>archiveProject(folderMenu.folder)}><Archive/>{sidebarOrder.archivedFolders.includes(folderMenu.folder)?'恢复项目':'归档项目'}</button>
-      <div className="context-separator"/>
-      <button className="error" onClick={()=>removeProject(folderMenu.folder)}><FolderMinus/>移除项目</button>
-    </div>}
+    {contextMenu?.kind==='project'&&(()=>{
+      const folder=contextMenu.folder
+      const pinned=sidebarOrder.pinnedFolders.includes(folder)
+      const archived=sidebarOrder.archivedFolders.includes(folder)
+      const workspace=sidebarOrder.projectPaths[folder]
+      const close=()=>setContextMenu(null)
+      return <div className="context-menu context-menu-project" style={{left:Math.max(8,Math.min(contextMenu.x,window.innerWidth-276)),top:Math.max(8,Math.min(contextMenu.y,window.innerHeight-390))}} role="menu" onPointerDown={e=>e.stopPropagation()}>
+        <div className="context-menu-head"><div className="context-menu-heading"><span className="context-menu-icon"><FolderOpen/></span><span><strong>{folder}</strong><small>项目</small></span></div><button className="context-menu-close" aria-label="关闭菜单" onClick={close}><X/></button></div>
+        <div className="context-menu-label">项目操作</div>
+        <button onClick={()=>{selectProject(folder);setExpanded(old=>old.includes(folder)?old:[...old,folder]);add(folder);close()}}><Plus/><span>新建页面</span><kbd>Ctrl Alt N</kbd></button>
+        <button onClick={()=>{selectProject(folder);setExpanded(old=>old.includes(folder)?old:[...old,folder]);close()}}><FolderOpen/><span>打开项目</span></button>
+        <button onClick={()=>{setRenameDraft(folder);setRenameProject(folder);close()}}><Pencil/><span>重命名项目</span></button>
+        <button onClick={()=>toggleProjectPin(folder)}>{pinned?<PinOff/>:<Pin/>}<span>{pinned?'取消置顶项目':'置顶项目'}</span></button>
+        <button onClick={()=>{selectProject(folder);close();show('项目设置')}}><FolderCog/><span>项目设置</span></button>
+        <button onClick={()=>void openProjectDirectory(folder)}><ExternalLink/><span>{workspace?'打开项目文件夹':'设置项目工作区'}</span></button>
+        {workspace&&<button onClick={()=>{void copyText(workspace,'已复制工作区路径');close()}}><Copy/><span>复制工作区路径</span></button>}
+        <div className="context-separator"/>
+        <button onClick={()=>archiveProject(folder)}><Archive/><span>{archived?'恢复项目':'归档项目'}</span></button>
+        <button className="error" onClick={()=>removeProject(folder)}><FolderMinus/><span>移除项目</span></button>
+      </div>
+    })()}
+    {contextMenu?.kind==='note'&&(()=>{
+      const note=live.current.find(item=>item.id===contextMenu.noteId)
+      if(!note)return null
+      const pinned=!!note.pinnedAt
+      const close=()=>setContextMenu(null)
+      return <div className="context-menu context-menu-note" style={{left:Math.max(8,Math.min(contextMenu.x,window.innerWidth-276)),top:Math.max(8,Math.min(contextMenu.y,window.innerHeight-310))}} role="menu" onPointerDown={e=>e.stopPropagation()}>
+        <div className="context-menu-head"><div className="context-menu-heading"><span className="context-menu-icon"><FileText/></span><span><strong>{titleOf(note)}</strong><small>{note.folder}</small></span></div><button className="context-menu-close" aria-label="关闭菜单" onClick={close}><X/></button></div>
+        <div className="context-menu-label">页面操作</div>
+        <button onClick={()=>{select(note);close()}}><ExternalLink/><span>打开页面</span></button>
+        <button onClick={()=>togglePin(note.id)}>{pinned?<PinOff/>:<Pin/>}<span>{pinned?'取消置顶':'置顶页面'}</span></button>
+        <button onClick={()=>{close();select(note);show('移动到项目')}}><FolderInput/><span>移动到项目</span></button>
+        <button onClick={()=>{void copyText(titleOf(note),'已复制页面标题');close()}}><Copy/><span>复制页面标题</span></button>
+        <div className="context-separator"/>
+        <button className="error" onClick={()=>trash(note.id)}><Trash2/><span>移入回收站</span></button>
+      </div>
+    })()}
+    {contextMenu?.kind==='tab'&&(()=>{
+      const note=tabs.find(item=>item.id===contextMenu.noteId)
+      if(!note)return null
+      const index=tabs.findIndex(item=>item.id===note.id)
+      const close=()=>setContextMenu(null)
+      return <div className="context-menu context-menu-tab" style={{left:Math.max(8,Math.min(contextMenu.x,window.innerWidth-276)),top:Math.max(8,Math.min(contextMenu.y,window.innerHeight-250))}} role="menu" onPointerDown={e=>e.stopPropagation()}>
+        <div className="context-menu-head"><div className="context-menu-heading"><span className="context-menu-icon"><FileText/></span><span><strong>{titleOf(note)}</strong><small>标签页</small></span></div><button className="context-menu-close" aria-label="关闭菜单" onClick={close}><X/></button></div>
+        <button onClick={()=>{select(note);close()}}><ExternalLink/><span>切换到此标签</span></button>
+        <button onClick={()=>{closeTab(note);close()}}><X/><span>关闭标签</span></button>
+        <button disabled={tabs.length<2} onClick={()=>{setTabs([note.id]);if(id!==note.id)select(note);close()}}><Copy/><span>仅保留此标签</span></button>
+        <button disabled={index===tabs.length-1} onClick={()=>{setTabs(old=>old.slice(0,index+1));if(id&&tabs.findIndex(item=>item.id===id)>index)select(note);close()}}><FolderInput/><span>关闭右侧标签</span></button>
+      </div>
+    })()}
     {msg&&<div className="toast" role="status">{msg}</div>}
   </div>
 }
