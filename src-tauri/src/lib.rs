@@ -51,7 +51,7 @@ fn open_folder(path: &Path) -> Result<(), String> {
 fn pick_folder() -> Result<Option<String>, String> {
     #[cfg(target_os = "windows")]
     {
-        let script = "$ErrorActionPreference='Stop'; $shell=New-Object -ComObject Shell.Application; $choice=$shell.BrowseForFolder(0,'Note One',0x51,17); if($choice){[Console]::Write($choice.Self.Path)}";
+        let script = "$ErrorActionPreference='Stop'; $shell=New-Object -ComObject Shell.Application; $choice=$shell.BrowseForFolder(0,'选择 Note One 项目工作区',0x51,17); if($choice){[Console]::Write($choice.Self.Path)}";
         let output = Command::new("powershell.exe")
             .args(["-NoProfile", "-NonInteractive", "-STA", "-Command", script])
             .output()

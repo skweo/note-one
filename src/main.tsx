@@ -271,6 +271,20 @@ function App({initial}:{initial:Note[]}){
     const result=await local('open',{kind:'pick'}) as {cancelled?:boolean,path?:string}
     return result.cancelled?'':(result.path||'')
   }
+  function workspaceName(path:string){
+    return path.replace(/[\\/]+$/,'').split(/[\\/]/).pop()||'新项目'
+  }
+  async function pickNewProjectWorkspace(){
+    setWorkspaceBusy(true)
+    try{
+      const path=await chooseFolder()
+      if(path){
+        setProjectWorkspacePath(path)
+        if(!query.trim())setQuery(workspaceName(path))
+      }
+    }catch(e){notify(e instanceof Error?e.message:'无法选择项目工作区')}
+    finally{setWorkspaceBusy(false)}
+  }
   async function chooseProjectWorkspace(folder?:string){
     try{
       const path=await chooseFolder()
@@ -332,6 +346,7 @@ function App({initial}:{initial:Note[]}){
   const [renameProject,setRenameProject]=useState<string|null>(null)
   const [renameDraft,setRenameDraft]=useState('')
   const [projectWorkspacePath,setProjectWorkspacePath]=useState('')
+  const [workspaceBusy,setWorkspaceBusy]=useState(false)
   useEffect(()=>{
     if(current?.folder&&selectedFolder!==current.folder)setSelectedFolder(current.folder)
   },[current?.folder])
@@ -760,19 +775,25 @@ function App({initial}:{initial:Note[]}){
             select(note)
             notify('已导入 CSV 表格')
           }}/>
-        </>}/>:modal==='搜索笔记'?<SearchDialog pages={pages} go={go} close={()=>show(null)}/>:modal&&<div className="overlay" onMouseDown={e=>{if(e.target===e.currentTarget)show(null)}}>
+      </>}/>:modal==='搜索笔记'?<SearchDialog pages={pages} go={go} close={()=>show(null)}/>:modal==='新建项目'?<div className="overlay project-create-overlay" onMouseDown={e=>{if(e.target===e.currentTarget)show(null)}}>
+      <section className="project-create-dialog" role="dialog" aria-modal="true" aria-label="新建项目">
+        <div className="project-create-head"><div><span className="project-create-icon"><FolderOpen/></span><div><h2>新建项目</h2><p>先选择工作区，再开始整理页面</p></div></div><button title="关闭" onClick={()=>show(null)}><X/></button></div>
+        <label className="project-field"><span>项目名称</span><input autoFocus value={query} placeholder="例如：嵌入式学习" onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.nativeEvent.isComposing&&query.trim()&&projectWorkspacePath)createProject(query.trim(),projectWorkspacePath)}}/></label>
+        <div className="workspace-field"><div className="workspace-field-head"><span>工作区</span><small>项目的本地文件夹</small></div>
+          <button className="workspace-pick-button" disabled={workspaceBusy} onClick={()=>void pickNewProjectWorkspace()}><FolderOpen/>{workspaceBusy?'正在打开选择器…':projectWorkspacePath?'更换工作区':'选择工作区'}</button>
+          {projectWorkspacePath?<div className="workspace-path"><FolderOpen/><span title={projectWorkspacePath}>{projectWorkspacePath}</span><button title="清除工作区" onClick={()=>setProjectWorkspacePath('')}><X/></button></div>:<div className="workspace-empty">选择一个本地文件夹作为这个项目的工作区</div>}
+        </div>
+        <div className="project-create-actions"><button onClick={()=>show(null)}>取消</button><button className="new" disabled={!query.trim()||!projectWorkspacePath} onClick={()=>createProject(query.trim(),projectWorkspacePath)}>创建项目</button></div>
+      </section>
+    </div>:modal&&<div className="overlay" onMouseDown={e=>{if(e.target===e.currentTarget)show(null)}}>
       <section role="dialog" aria-modal="true" aria-label={modal}>
         <div className="modalHead">{modal}<button title="关闭" onClick={()=>show(null)}><X/></button></div>
           {folderDialog&&<form onSubmit={e=>{
             e.preventDefault()
-            if(folderDialog&&query.trim()){
-              if(modal==='移动到项目') move(query.trim())
-              else createProject(query.trim(),projectWorkspacePath)
-            }
+            if(query.trim())move(query.trim())
           }}>
             <input autoFocus placeholder="输入项目名称" value={query} onChange={e=>setQuery(e.target.value)}/>
-            {modal==='新建项目'&&<div className="workspace-picker"><button type="button" onClick={async()=>setProjectWorkspacePath(await chooseProjectWorkspace())}><FolderOpen/>选择工作区</button><small title={projectWorkspacePath}>{projectWorkspacePath||'尚未选择工作区'}</small></div>}
-            {folderDialog&&<button className="new" disabled={!query.trim()||(modal==='新建项目'&&!projectWorkspacePath)}>{modal==='移动到项目'?'移动':'创建'}</button>}
+            <button className="new" disabled={!query.trim()}>移动</button>
           </form>}
           {modal==='移动到项目'&&folders.map(f=><button key={f} onClick={()=>move(f)}><FolderClosed/>{f}</button>)}
           {modal==='项目设置'&&selectedFolder&&<>
