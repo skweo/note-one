@@ -19,7 +19,7 @@
 .group .folder[draggable=true]:active{cursor:grabbing}
 .group .folder.selected{background:var(--hover);border-radius:9px;box-shadow:inset 3px 0 0 var(--accent)}
 .group .folder.selected button:first-child{color:var(--fg)}
-.project-rename{min-width:0;flex:1;height:32px;margin:0 3px;border:1px solid var(--accent);border-radius:6px;padding:4px 8px;font:inherit;color:var(--fg);background:var(--bg);outline:none}
+.project-rename{display:block;min-width:0;width:0;flex:1;height:32px;margin:0 3px;border:1px solid var(--accent);border-radius:6px;padding:4px 8px;font:inherit;color:var(--fg);background:var(--bg);outline:none;opacity:1}
 .group.drop-target>.folder,.doc-row.drop-target{outline:1px dashed var(--accent);outline-offset:-1px;background:var(--chip);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 10%,transparent)}
 .app .doc-row .doc{flex:1;min-width:0;width:100%;padding-right:9px}
 .app .doc-row.pinned .doc{padding-right:61px}

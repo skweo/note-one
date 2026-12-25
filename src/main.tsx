@@ -39,13 +39,13 @@ const root=createRoot(document.getElementById('root')!)
 type Theme='light'|'dark'
 const time=(n:Note)=>new Date(n.updated).toLocaleString('zh-CN',{month:'long',day:'numeric',hour:'2-digit',minute:'2-digit'})
 type Modal='设置'|'搜索笔记'|'我的收藏'|'回收站'|'新建项目'|'移动到项目'|'项目设置'|'备份与导入'|'本地文件夹'|null
-type SidebarOrder={folders:string[],notes:Record<string,string[]>,pinnedFolders:string[],archivedFolders:string[]}
+type SidebarOrder={folders:string[],notes:Record<string,string[]>,pinnedFolders:string[],archivedFolders:string[],projectPaths:Record<string,string>}
 const sidebarOrderKey='note-one.sidebar.order'
 function readSidebarOrder():SidebarOrder{
   try{
     const value=JSON.parse(localStorage.getItem(sidebarOrderKey)||'null') as Partial<SidebarOrder>|null
-    return {folders:Array.isArray(value?.folders)?value.folders.filter(x=>typeof x==='string'):[],notes:value?.notes&&typeof value.notes==='object'?Object.fromEntries(Object.entries(value.notes).filter(([,ids])=>Array.isArray(ids)&&ids.every(id=>typeof id==='string'))):{},pinnedFolders:Array.isArray(value?.pinnedFolders)?value.pinnedFolders.filter(x=>typeof x==='string'):[],archivedFolders:Array.isArray(value?.archivedFolders)?value.archivedFolders.filter(x=>typeof x==='string'):[]}
-  }catch{return {folders:[],notes:{},pinnedFolders:[],archivedFolders:[]}}
+    return {folders:Array.isArray(value?.folders)?value.folders.filter(x=>typeof x==='string'):[],notes:value?.notes&&typeof value.notes==='object'?Object.fromEntries(Object.entries(value.notes).filter(([,ids])=>Array.isArray(ids)&&ids.every(id=>typeof id==='string'))):{},pinnedFolders:Array.isArray(value?.pinnedFolders)?value.pinnedFolders.filter(x=>typeof x==='string'):[],archivedFolders:Array.isArray(value?.archivedFolders)?value.archivedFolders.filter(x=>typeof x==='string'):[],projectPaths:value?.projectPaths&&typeof value.projectPaths==='object'?Object.fromEntries(Object.entries(value.projectPaths).filter(([,path])=>typeof path==='string')):{}}
+  }catch{return {folders:[],notes:{},pinnedFolders:[],archivedFolders:[],projectPaths:{}}}
 }
 
 async function uploadFile(file:File):Promise<string>{
@@ -217,16 +217,15 @@ function App({initial}:{initial:Note[]}){
     })
   }
   function updateSidebarOrder(next:SidebarOrder){setSidebarOrder(next)}
-  function selectProject(folder:string){
-    setSelectedFolder(folder)
-    setExpanded(old=>old.includes(folder)?old:[...old,folder])
-  }
-  function createProject(name:string){
+  function selectProject(folder:string){setSelectedFolder(folder)}
+  function createProject(name:string,workspace:string){
     const next=name.trim()
     if(!next)return
+    if(!workspace){notify('请先选择项目工作区');return}
     if(allFolders.includes(next)){notify('该项目已存在');return}
-    setSidebarOrder(old=>({...old,folders:[...old.folders,next]}))
+    setSidebarOrder(old=>({...old,folders:[...old.folders,next],projectPaths:{...old.projectPaths,[next]:workspace}}))
     selectProject(next)
+    setExpanded(old=>old.includes(next)?old:[...old,next])
     show(null)
     notify('项目已创建')
   }
@@ -240,7 +239,9 @@ function App({initial}:{initial:Note[]}){
     setSidebarOrder(old=>{
       const notes={...old.notes,[next]:old.notes[from]||[]}
       delete notes[from]
-      return {...old,folders:old.folders.map(x=>x===from?next:x),notes,pinnedFolders:old.pinnedFolders.map(x=>x===from?next:x),archivedFolders:old.archivedFolders.map(x=>x===from?next:x)}
+      const projectPaths={...old.projectPaths}
+      if(projectPaths[from]){projectPaths[next]=projectPaths[from];delete projectPaths[from]}
+      return {...old,folders:old.folders.map(x=>x===from?next:x),notes,pinnedFolders:old.pinnedFolders.map(x=>x===from?next:x),archivedFolders:old.archivedFolders.map(x=>x===from?next:x),projectPaths}
     })
     setSelectedFolder(next)
     setExpanded(old=>old.map(x=>x===from?next:x))
@@ -262,15 +263,31 @@ function App({initial}:{initial:Note[]}){
   function removeProject(folder:string){
     const hasPages=active.some(n=>n.folder===folder)
     if(hasPages){notify('请先移动或删除项目内的页面');setFolderMenu(null);return}
-    setSidebarOrder(old=>({...old,folders:old.folders.filter(x=>x!==folder),pinnedFolders:old.pinnedFolders.filter(x=>x!==folder),archivedFolders:old.archivedFolders.filter(x=>x!==folder)}))
+    setSidebarOrder(old=>{const projectPaths={...old.projectPaths};delete projectPaths[folder];return {...old,folders:old.folders.filter(x=>x!==folder),pinnedFolders:old.pinnedFolders.filter(x=>x!==folder),archivedFolders:old.archivedFolders.filter(x=>x!==folder),projectPaths}})
     setFolderMenu(null)
     notify('项目已移除')
   }
-  async function openProjectDirectory(){
+  async function chooseFolder(){
+    const result=await local('open',{kind:'pick'}) as {cancelled?:boolean,path?:string}
+    return result.cancelled?'':(result.path||'')
+  }
+  async function chooseProjectWorkspace(folder?:string){
     try{
-      await local('open',{kind:'project'})
-      notify('已打开 Note One 项目目录')
+      const path=await chooseFolder()
+      if(!path)return ''
+      if(folder)setSidebarOrder(old=>({...old,projectPaths:{...old.projectPaths,[folder]:path}}))
+      return path
     }catch(e){notify(e instanceof Error?e.message:'无法打开项目目录')}
+    return ''
+  }
+  async function openProjectDirectory(folder:string){
+    try{
+      let path=sidebarOrder.projectPaths[folder]
+      if(!path)path=await chooseProjectWorkspace(folder)
+      if(!path)return
+      await local('open',{kind:'custom',path})
+      notify('已打开项目文件夹')
+    }catch(e){notify(e instanceof Error?e.message:'无法打开项目文件夹')}
     setFolderMenu(null)
   }
   function moveSidebarItem<T>(items:T[],from:number,to:number){
@@ -313,6 +330,8 @@ function App({initial}:{initial:Note[]}){
   const [selectedFolder,setSelectedFolder]=useState(()=>current?.folder||folders[0]||'')
   const [folderMenu,setFolderMenu]=useState<{folder:string,x:number,y:number}|null>(null)
   const [renameProject,setRenameProject]=useState<string|null>(null)
+  const [renameDraft,setRenameDraft]=useState('')
+  const [projectWorkspacePath,setProjectWorkspacePath]=useState('')
   useEffect(()=>{
     if(current?.folder&&selectedFolder!==current.folder)setSelectedFolder(current.folder)
   },[current?.folder])
@@ -476,6 +495,7 @@ function App({initial}:{initial:Note[]}){
   }
   function show(which:Modal){
     setQuery('')
+    if(which==='新建项目'||which===null)setProjectWorkspacePath('')
     setModal(which)
     setMenu(false)
   }
@@ -553,6 +573,7 @@ function App({initial}:{initial:Note[]}){
   function move(folder:string){
     patch({folder})
     selectProject(folder)
+    setExpanded(old=>old.includes(folder)?old:[...old,folder])
     show(null)
   }
   async function restore(f:File){
@@ -640,7 +661,7 @@ function App({initial}:{initial:Note[]}){
             onDragOver={e=>{e.preventDefault();e.stopPropagation();e.currentTarget.parentElement?.classList.add('drop-target')}}
             onDragLeave={e=>e.currentTarget.parentElement?.classList.remove('drop-target')}
             onDrop={e=>{e.preventDefault();e.stopPropagation();e.currentTarget.parentElement?.classList.remove('drop-target');const after=e.clientY>e.currentTarget.getBoundingClientRect().top+e.currentTarget.getBoundingClientRect().height/2;handleSidebarDrop(e,{type:'folder',folder,after})}}>
-            {renameProject===folder?<input className="project-rename" autoFocus defaultValue={folder} aria-label="重命名项目" onClick={e=>e.stopPropagation()} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();e.currentTarget.blur()}if(e.key==='Escape')setRenameProject(null)}} onBlur={e=>renameFolder(folder,e.currentTarget.value)}/>:<button aria-expanded={open} onClick={()=>{selectProject(folder);setExpanded(old=>old.includes(folder)?old.filter(f=>f!==folder):[...old,folder])}}>
+            {renameProject===folder?<input className="project-rename" autoFocus value={renameDraft} aria-label="重命名项目" onClick={e=>e.stopPropagation()} onChange={e=>setRenameDraft(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();e.currentTarget.blur()}if(e.key==='Escape')setRenameProject(null)}} onBlur={e=>renameFolder(folder,e.currentTarget.value)}/>:<button aria-expanded={open} onClick={()=>{setSelectedFolder(folder);setExpanded(old=>old.includes(folder)?old.filter(f=>f!==folder):[...old,folder])}}>
               {open?<ChevronDown/>:<ChevronRight/>}{open?<FolderOpen/>:<FolderClosed/>}<span>{folder}</span>
             </button>}
             <button title={'在“'+folder+'”中新建页面'} onClick={()=>{selectProject(folder);add(folder)}}><Plus/></button>
@@ -746,16 +767,19 @@ function App({initial}:{initial:Note[]}){
             e.preventDefault()
             if(folderDialog&&query.trim()){
               if(modal==='移动到项目') move(query.trim())
-              else createProject(query.trim())
+              else createProject(query.trim(),projectWorkspacePath)
             }
           }}>
             <input autoFocus placeholder="输入项目名称" value={query} onChange={e=>setQuery(e.target.value)}/>
-            {folderDialog&&<button className="new" disabled={!query.trim()}>{modal==='移动到项目'?'移动':'创建'}</button>}
+            {modal==='新建项目'&&<div className="workspace-picker"><button type="button" onClick={async()=>setProjectWorkspacePath(await chooseProjectWorkspace())}><FolderOpen/>选择工作区</button><small title={projectWorkspacePath}>{projectWorkspacePath||'尚未选择工作区'}</small></div>}
+            {folderDialog&&<button className="new" disabled={!query.trim()||(modal==='新建项目'&&!projectWorkspacePath)}>{modal==='移动到项目'?'移动':'创建'}</button>}
           </form>}
           {modal==='移动到项目'&&folders.map(f=><button key={f} onClick={()=>move(f)}><FolderClosed/>{f}</button>)}
           {modal==='项目设置'&&selectedFolder&&<>
             <p>项目内有 {active.filter(n=>n.folder===selectedFolder).length} 个页面。</p>
-            <button onClick={()=>{setRenameProject(selectedFolder);show(null)}}><Pencil/>重命名项目</button>
+            <button onClick={()=>{setRenameDraft(selectedFolder);setRenameProject(selectedFolder);show(null)}}><Pencil/>重命名项目</button>
+            <p>{sidebarOrder.projectPaths[selectedFolder]||'尚未设置工作区'}</p>
+            <button onClick={async()=>{const path=await chooseProjectWorkspace(selectedFolder);if(path)notify('项目工作区已更新')}}><FolderOpen/>设置工作区</button>
             <button onClick={()=>{setSidebarOrder(old=>({...old,archivedFolders:old.archivedFolders.filter(x=>x!==selectedFolder)}));show(null);notify('项目已恢复')}}><Archive/>恢复项目</button>
             <button onClick={()=>{setFolderMenu({folder:selectedFolder,x:window.innerWidth/2-100,y:window.innerHeight/2});show(null)}}><FolderCog/>打开项目操作菜单</button>
           </>}
@@ -769,10 +793,10 @@ function App({initial}:{initial:Note[]}){
     {folderMenu&&<div className="project-context-menu" style={{left:Math.min(folderMenu.x,window.innerWidth-250),top:Math.min(folderMenu.y,window.innerHeight-330)}} role="menu" onPointerDown={e=>e.stopPropagation()}>
       <div className="context-title"><FolderOpen/> <span>{folderMenu.folder}</span></div>
       <button onClick={()=>{selectProject(folderMenu.folder);add(folderMenu.folder);setFolderMenu(null)}}><Plus/>新建页面</button>
-      <button onClick={()=>{setRenameProject(folderMenu.folder);setFolderMenu(null)}}><Pencil/>重命名项目</button>
+      <button onClick={()=>{setRenameDraft(folderMenu.folder);setRenameProject(folderMenu.folder);setFolderMenu(null)}}><Pencil/>重命名项目</button>
       <button onClick={()=>toggleProjectPin(folderMenu.folder)}>{sidebarOrder.pinnedFolders.includes(folderMenu.folder)?<PinOff/>:<Pin/>}{sidebarOrder.pinnedFolders.includes(folderMenu.folder)?'取消置顶项目':'置顶项目'}</button>
       <button onClick={()=>{selectProject(folderMenu.folder);setFolderMenu(null);show('项目设置')}}><FolderCog/>项目设置</button>
-      <button onClick={()=>void openProjectDirectory()}><FolderOpen/>打开项目目录</button>
+      <button onClick={()=>void openProjectDirectory(folderMenu.folder)}><FolderOpen/>{sidebarOrder.projectPaths[folderMenu.folder]?'打开项目文件夹':'设置项目工作区'}</button>
       <button onClick={()=>archiveProject(folderMenu.folder)}><Archive/>{sidebarOrder.archivedFolders.includes(folderMenu.folder)?'恢复项目':'归档项目'}</button>
       <div className="context-separator"/>
       <button className="error" onClick={()=>removeProject(folderMenu.folder)}><FolderMinus/>移除项目</button>
