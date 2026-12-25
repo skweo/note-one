@@ -109,7 +109,11 @@ function Workspace({jump,theme,initial,save,notes,open,actions}:Props){
     return ()=>cancelAnimationFrame(frame)
   },[jump,flow])
   useEffect(()=>{
-    const close=(e:PointerEvent)=>{if(!(e.target as Element)?.closest?.('.canvas-context'))setMenu(null)}
+    const close=(e:PointerEvent)=>{
+      const target=e.target as Element|null
+      if(!target?.closest?.('.canvas-context'))setMenu(null)
+      if(!target?.closest?.('.emoji-canvas-picker')&&!target?.closest?.('[title="贴 Emoji"]'))setEmojiPicker(false)
+    }
     window.addEventListener('pointerdown',close)
     return ()=>window.removeEventListener('pointerdown',close)
   },[])
@@ -155,7 +159,7 @@ function Workspace({jump,theme,initial,save,notes,open,actions}:Props){
     actions.current={undo:()=>history(true),redo:()=>history(false)}
     const keys=(e:KeyboardEvent)=>{
       if(e.isComposing||document.querySelector('[role=dialog]')||(e.target as HTMLElement).closest('input,textarea,[contenteditable=true]'))return
-      if(e.key==='Escape'){edit(null);return}
+      if(e.key==='Escape'){edit(null);setEmojiPicker(false);setMenu(null);return}
       if(e.key==='Backspace'||e.key==='Delete'){e.preventDefault();remove()}
       if((e.ctrlKey||e.metaKey)&&['KeyZ','KeyY'].includes(e.code)){
         e.preventDefault()
