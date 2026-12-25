@@ -26,8 +26,38 @@ export function serialise(board:Graph):Graph{
   }
 }
 
+// Keep decorative Emoji cards consistent when loading boards created by older
+// versions. Their old dimensions and text sizes could produce a large and a
+// small copy after reopening a board.
+export function normaliseEmojiCard(node:Card):Card{
+  if(node.data.shape!=='emoji')return node
+  const emoji=typeof node.data.emoji==='string'&&node.data.emoji?node.data.emoji:
+    (typeof node.data.text==='string'&&node.data.text?node.data.text:'😀')
+  return {
+    ...node,
+    width:64,
+    height:64,
+    data:{...node.data,text:emoji,emoji,fontSize:42}
+  }
+}
+
+function emojiGlyph(node:Card):string{
+  return typeof node.data.emoji==='string'&&node.data.emoji?node.data.emoji:
+    (typeof node.data.text==='string'&&node.data.text?node.data.text:'😀')
+}
+
+// When a board contains a canonical Emoji card and an older, differently sized
+// copy of the same glyph, keep the canonical card and drop only the stale copy.
+// Intentional duplicate cards that already share the current format are kept.
+export function normaliseEmojiCards(nodes:Card[]):Card[]{
+  const canonical=new Set(nodes.filter(node=>node.data.shape==='emoji'&&node.width===64&&node.height===64&&node.data.fontSize===42).map(emojiGlyph))
+  return nodes.filter(node=>!(node.data.shape==='emoji'&&canonical.has(emojiGlyph(node))&&
+    !(node.width===64&&node.height===64&&node.data.fontSize===42))).map(normaliseEmojiCard)
+}
+
 export function readBoard(b:Board,ids:Map<string,string>):Board{
   const graph=serialise(b)
+  graph.nodes=normaliseEmojiCards(graph.nodes)
   const seen=new Set<string>()
   for(const n of graph.nodes){
     if(typeof n.id!=='string'||seen.has(n.id)||typeof n.data.text!=='string'||

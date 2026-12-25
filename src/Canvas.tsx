@@ -5,7 +5,7 @@ import {passages} from './knowledge'
 import {titleOf} from './base/model'
 import {Network,GitFork,CircuitBoard,RotateCw,FileText, ImagePlus, Maximize, Minus, Plus, Scan, SquarePen, Trash2, Workflow, ExternalLink, CircleHelp, X, MousePointer2, Move, AlignLeft, AlignCenterVertical, AlignCenterHorizontal, Grid3X3, Smile, UserRound, FolderKanban, Tag, Copy, Power, Rotate3D, Palette, Type, Bold, ArrowRight, Waypoints } from 'lucide-react'
 import '@xyflow/react/dist/style.css'
-import { addBranch,layoutTopics,linkGraph,components,card, serialise, type Board, type Graph, type Card } from './graph'
+import { addBranch,layoutTopics,linkGraph,components,card,normaliseEmojiCards, serialise, type Board, type Graph, type Card } from './graph'
 import { extractText, type Note } from './storage'
 import {MathText} from './math/Math'
 import './canvas.css'
@@ -33,7 +33,7 @@ const emojiGroups=[
 ]
 function cleanBoard(board:Board):Graph{
   const graph=serialise(board)
-  const nodes=graph.nodes.filter(n=>!removedShapes.has(n.data.shape||''))
+  const nodes=normaliseEmojiCards(graph.nodes.filter(n=>!removedShapes.has(n.data.shape||'')))
   const ids=new Set(nodes.map(n=>n.id))
   return {...graph,nodes,edges:graph.edges.filter(e=>ids.has(e.source)&&ids.has(e.target))}
 }
@@ -55,7 +55,7 @@ function CardView({id,data,selected,width,height}:NodeProps<Card>){
     if(linked)open(linked)
     else if(!data.image)edit(id)
   }}>
-    <NodeResizer minWidth={148} minHeight={62} color="#87d4bd" isVisible={!!selected&&!active&&!data.part&&!data.topic} handleStyle={{width:8,height:8,borderRadius:3}}/>
+    <NodeResizer minWidth={148} minHeight={62} color="#87d4bd" isVisible={!!selected&&!active&&!data.part&&!data.topic&&data.shape!=='emoji'} handleStyle={{width:8,height:8,borderRadius:3}}/>
     {handles.map(p=><Handle key={p} position={p} type="source" id={p} title="拖到另一张卡片的连接点"/>)}
     {data.part&&<div className="component-body" style={{transform:`rotate(${data.rotation||0}deg) scale(${data.flipX?-1:1},${data.flipY?-1:1})`}}><Circuit part={data.part} vertical={data.vertical} active={data.active}/>{data.active&&data.part==='LED'&&<span className="led-glow"/>}</div>}
     {shapeContent}
@@ -88,7 +88,7 @@ function Workspace({jump,theme,initial,save,notes,open,actions}:Props){
   const [emojiPicker,setEmojiPicker]=useState(false)
   const [emojiPoint,setEmojiPoint]=useState<{x:number,y:number} | undefined>()
   const [emojiCategory,setEmojiCategory]=useState(0)
-  const lastEmojiAction=useRef<{key:string,time:number}|null>(null)
+  const emojiInsertLock=useRef(false)
   const [menu,setMenu]=useState<{x:number,y:number,kind:'node'|'edge'|'pane',id?:string}|null>(null)
   const [mode,setMode]=useState<'pan'|'select'>(initial.mode||'pan')
   const [error,setError]=useState('')
@@ -102,7 +102,12 @@ function Workspace({jump,theme,initial,save,notes,open,actions}:Props){
   const saveRef=useRef(save)
   saveRef.current=save
   useEffect(()=>{
-    if(initial.nodes.some(n=>removedShapes.has(n.data.shape||'')))saveRef.current({...graph,viewport:initial.viewport})
+    const needsCleanup=initial.nodes.some(n=>removedShapes.has(n.data.shape||''))||initial.nodes.some(n=>{
+      if(n.data.shape!=='emoji')return false
+      const emoji=typeof n.data.emoji==='string'&&n.data.emoji?n.data.emoji:(n.data.text||'😀')
+      return n.width!==64||n.height!==64||n.data.fontSize!==42||n.data.text!==emoji||n.data.emoji!==emoji
+    })
+    if(needsCleanup)saveRef.current({...graph,viewport:initial.viewport})
   },[])
 
   useEffect(()=>{
@@ -282,11 +287,13 @@ function Workspace({jump,theme,initial,save,notes,open,actions}:Props){
     add(n)
   }
   function addEmoji(emoji='😀',point?:{x:number,y:number}){
+    // A picker selection should create one card even if pointer and click
+    // handlers both reach this function in the same event turn. The lock is
+    // released immediately so consecutive selections remain possible.
+    if(emojiInsertLock.current)return
+    emojiInsertLock.current=true
+    queueMicrotask(()=>{emojiInsertLock.current=false})
     const target=point??emojiPoint
-    const key=`${emoji}:${target?.x??'auto'}:${target?.y??'auto'}`
-    const now=performance.now()
-    if(lastEmojiAction.current?.key===key&&now-lastEmojiAction.current.time<180)return
-    lastEmojiAction.current={key,time:now}
     const n=card(emoji,0,0,64,64)
     n.data={...n.data,shape:'emoji',emoji,fontSize:42}
     add(n,target)
@@ -427,7 +434,9 @@ function Workspace({jump,theme,initial,save,notes,open,actions}:Props){
         {emojiGroups.map((group,index)=><button key={group.label} role="tab" aria-selected={emojiCategory===index} onClick={()=>setEmojiCategory(index)}>{group.label}</button>)}
       </div>
       <div className="emoji-canvas-grid">
-        {emojiGroups[emojiCategory].items.map(emoji=><button key={emoji} title={emoji} aria-label={emoji} onPointerDown={e=>e.stopPropagation()} onClick={()=>addEmoji(emoji)}>{emoji}</button>)}
+        {emojiGroups[emojiCategory].items.map(emoji=><button key={emoji} title={emoji} aria-label={emoji}
+          onPointerDown={e=>{e.preventDefault();e.stopPropagation()}}
+          onClick={e=>{e.preventDefault();e.stopPropagation();addEmoji(emoji)}}>{emoji}</button>)}
       </div>
     </div>}
     <div className="counts">{graph.nodes.length} 张卡片　·　{graph.edges.length} 条连线</div>
@@ -450,7 +459,7 @@ function Workspace({jump,theme,initial,save,notes,open,actions}:Props){
         <button onClick={()=>{edit(n.id);closeMenu()}}><SquarePen/>编辑文字</button>
         <div className="context-row"><Rotate3D/><span>旋转</span><button onClick={()=>rotateNode(n.id,90)}>90°</button><button onClick={()=>rotateNode(n.id,180)}>180°</button></div>
         <div className="context-row"><span>翻转</span><button onClick={()=>flipNode(n.id,'x')}>水平</button><button onClick={()=>flipNode(n.id,'y')}>垂直</button></div>
-        <div className="context-row"><Type/><span>字号</span><button onClick={()=>updateNode(n.id,{fontSize:12})}>小</button><button onClick={()=>updateNode(n.id,{fontSize:16})}>中</button><button onClick={()=>updateNode(n.id,{fontSize:20})}>大</button></div>
+        {n.data.shape!=='emoji'&&<div className="context-row"><Type/><span>字号</span><button onClick={()=>updateNode(n.id,{fontSize:12})}>小</button><button onClick={()=>updateNode(n.id,{fontSize:16})}>中</button><button onClick={()=>updateNode(n.id,{fontSize:20})}>大</button></div>}
         <div className="context-row"><Palette/><span>颜色</span>{[['#ffffff00','透明'],['#d7f1e5','薄荷'],['#dbe8ff','雾蓝'],['#ffe3c7','杏色'],['#f3d7e7','淡粉']].map(([c,label])=><button key={c} title={label} aria-label={label+'边框'} className="color-chip" style={{background:c}} onClick={()=>updateNode(n.id,{color:c})}/>)}</div>
         <div className="context-row"><span>文字</span>{[['var(--fg)','默认'],['#82ddbb','薄荷'],['#f5c76b','金色'],['#ff9a9a','珊瑚']].map(([c,label])=><button key={c} title={label} aria-label={label+'文字'} className="color-chip" style={{background:c}} onClick={()=>updateNode(n.id,{fontColor:c})}/>)}</div>
         <button onClick={()=>updateNode(n.id,{bold:!n.data.bold})}><Bold/>加粗</button>

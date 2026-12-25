@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {mergeNote} from '../src/merge.ts'
 import {passages,search,remapLinks,wikiLinkBlock} from '../src/knowledge.ts'
 import {relationIndex} from '../src/base/model.ts'
-import {addBranch,layoutTopics,linkGraph,card,readBoard} from '../src/graph.ts'
+import {addBranch,layoutTopics,linkGraph,card,normaliseEmojiCards,readBoard} from '../src/graph.ts'
 
 const original={id:'a',title:'原文',body:[{type:'paragraph',content:'起点'}],updated:1,folder:'工作',trash:false}
 const edited={...original,body:[{type:'paragraph',content:'保存的文字'}],updated:2}
@@ -68,4 +68,26 @@ test('mind map layout separates branches, graph updates deduplicate links and pr
   assert.equal(board.nodes.at(-1).data.noteId,'copy-b')
   assert.equal(board.edges.at(-1).type,'step')
   assert.equal(board.edges.at(-1).label,'VCC')
+})
+
+test('legacy emoji cards are normalised to one stable size when loaded',()=>{
+  const emoji=card('😀',12,24,40,40)
+  emoji.data={...emoji.data,shape:'emoji',emoji:'😀',fontSize:24}
+  const board=readBoard({nodes:[emoji],edges:[]},new Map())
+  assert.equal(board.nodes[0].width,64)
+  assert.equal(board.nodes[0].height,64)
+  assert.equal(board.nodes[0].data.fontSize,42)
+  assert.equal(board.nodes[0].data.text,'😀')
+})
+
+test('stale differently sized emoji copies are removed while intentional duplicates remain',()=>{
+  const current=card('😀',0,0,64,64)
+  current.data={...current.data,shape:'emoji',emoji:'😀',fontSize:42}
+  const stale=card('😀',120,0,40,40)
+  stale.data={...stale.data,shape:'emoji',emoji:'😀',fontSize:24}
+  const intentional=card('😀',240,0,64,64)
+  intentional.data={...intentional.data,shape:'emoji',emoji:'😀',fontSize:42}
+  const result=normaliseEmojiCards([current,stale,intentional])
+  assert.equal(result.length,2)
+  assert.ok(result.every(item=>item.width===64&&item.height===64&&item.data.fontSize===42))
 })
