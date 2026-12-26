@@ -5,6 +5,7 @@ import {Fragment,type Node as PMNode} from '@tiptap/pm/model'
 import {closeHistory} from '@tiptap/pm/history'
 import {Plugin,PluginKey,Selection} from '@tiptap/pm/state'
 import {Decoration,DecorationSet} from '@tiptap/pm/view'
+import {orderBlockIds,resolveBlockDrop,type DropRect,type DropRow} from './drop'
 
 const key=new PluginKey<string[]>('blockMarquee')
 type Command='up'|'down'|'delete'|'copy'|'duplicate'|'cancel'
@@ -42,6 +43,9 @@ export function BlockSelection({editor}:{editor:BlockNoteEditor}){
     })
     editor._tiptapEditor.registerPlugin(plugin)
     const selected=()=>key.getState(view.state)??[]
+    function orderedIds(ids:string[]){
+      return orderBlockIds(ids,editor.document)
+    }
     function mark(ids:string[]){
       const old=selected()
       if(ids.length===old.length&&ids.every((id,i)=>id===old[i]))return
@@ -88,16 +92,6 @@ export function BlockSelection({editor}:{editor:BlockNoteEditor}){
         bottom:Math.max(own.bottom,child.bottom),
       }
     }
-    function levelRows(parentId?:string){
-      return nestedRows().filter(row=>editor.getParentBlock(row.id)?.id===parentId)
-    }
-    function contains(rect:{left:number,right:number,top:number,bottom:number},x:number,y:number){
-      return x>=rect.left&&x<=rect.right&&y>=rect.top&&y<=rect.bottom
-    }
-    function siblings(id:string){
-      const parent=editor.getParentBlock(id)?.id
-      return levelRows(parent)
-    }
     function isDescendant(ancestorId:string,candidateId:string){
       let parent=editor.getParentBlock(candidateId)
       while(parent){
@@ -107,7 +101,7 @@ export function BlockSelection({editor}:{editor:BlockNoteEditor}){
       return false
     }
     function moveNested(sourceIds:string[],targetId:string,placement:'before'|'after'|'first-child'|'last-child'){
-      const ids=[...new Set(sourceIds)]
+      const ids=orderedIds(sourceIds)
       const roots=ids.filter(id=>!ids.some(other=>other!==id&&isDescendant(other,id)))
       if(!roots.length||roots.includes(targetId)||roots.some(id=>isDescendant(id,targetId)))return
       const sources=roots.map(id=>editor.getBlock(id)).filter((block):block is Block=>!!block)
@@ -118,27 +112,6 @@ export function BlockSelection({editor}:{editor:BlockNoteEditor}){
         editor.insertBlocks(sources,targetId,placement)
       })
       editor.setTextCursorPosition(roots[0],'start')
-    }
-    function drawLine(target:Row,placement:'before'|'after'){
-      const b=fullRect(target)
-      return placement==='before'?b.top:b.bottom
-    }
-    function setLevelDrop(parentId:string|undefined,y:number,exclude?:string|Set<string>){
-      const excluded=typeof exclude==='string'?new Set([exclude]):exclude
-      const candidates=levelRows(parentId).filter(row=>!excluded?.has(row.id))
-      const index=candidates.findIndex(row=>{
-        const b=fullRect(row)
-        return y<(b.top+b.bottom)/2
-      })
-      if(index<0&&candidates.length){
-        const target=candidates.at(-1)!
-        return {targetId:target.id,placement:'after' as const,line:drawLine(target,'after')}
-      }
-      if(index>=0){
-        const target=candidates[index]
-        return {targetId:target.id,placement:'before' as const,line:drawLine(target,'before')}
-      }
-      return {targetId:undefined,placement:undefined,line:undefined}
     }
     function move(target:number){
       const list=rows()
@@ -164,7 +137,7 @@ export function BlockSelection({editor}:{editor:BlockNoteEditor}){
       view.dom.querySelector<HTMLElement>('[data-node-type="blockContainer"][data-id="'+moving[0].attrs.id+'"]')?.scrollIntoView({block:'nearest'})
     }
     const blocks=()=>{
-      return selected().map(id=>editor.getBlock(id)).filter((block):block is Block=>!!block)
+      return orderedIds(selected()).map(id=>editor.getBlock(id)).filter((block):block is Block=>!!block)
     }
     action.current=cmd=>{
       const items=blocks()
@@ -231,86 +204,34 @@ export function BlockSelection({editor}:{editor:BlockNoteEditor}){
         drag.placement=undefined
         let line:number|undefined
         const sourceId=drag.sourceId
-        const sourceIds=drag.sourceIds??(sourceId?[sourceId]:[])
+        const sourceIds=orderedIds(drag.sourceIds??(sourceId?[sourceId]:[]))
         if(sourceIds.length){
-          const anchorId=sourceIds[0]
-          const parent=editor.getParentBlock(anchorId)
-          const movingIds=new Set(sourceIds)
-          const nested=siblings(anchorId).filter(row=>!movingIds.has(row.id))
-          const groupTarget=[...nestedRows()].reverse().find(row=>{
-            if(movingIds.has(row.id)||sourceIds.some(id=>isDescendant(id,row.id)))return false
+          const dropRows:DropRow[]=nestedRows().map(row=>{
             const group=row.el.querySelector<HTMLElement>(
               ':scope > .bn-block-group, :scope > .bn-toggle-wrapper .bn-block-group'
             )
-            const b=group?.getBoundingClientRect()
-            return !!b&&b.width>0&&b.height>0&&contains(b,x,y)
-          })
-          if(groupTarget){
-            const b=fullRect(groupTarget)
-            drag.targetId=groupTarget.id
-            drag.placement='last-child'
-            rect.style.cssText='left:'+(b.left-4)+'px;top:'+(b.top-2)+'px;width:'+(b.right-b.left+8)+'px;height:'+(b.bottom-b.top+4)+'px;background:#5499ee12;border:2px solid #5499ee;box-sizing:border-box'
-            rect.hidden=false
-            return
-          }
-          const emptyTarget=[...nestedRows()].reverse().find(row=>{
-            if(movingIds.has(row.id)||sourceIds.some(id=>isDescendant(id,row.id)))return false
-            const group=row.el.querySelector<HTMLElement>(
-              ':scope > .bn-block-group, :scope > .bn-toggle-wrapper .bn-block-group'
-            )
-            if(group?.getClientRects().length)return false
-            const own=ownRect(row)
-            return own.height>0&&contains({
-              left:own.left,right:own.right,
-              top:own.top+Math.max(14,own.height*.55),
-              bottom:own.bottom+28
-            },x,y)
-          })
-          if(emptyTarget){
-            const b=ownRect(emptyTarget)
-            drag.targetId=emptyTarget.id
-            drag.placement='first-child'
-            rect.style.cssText='left:'+(b.left-4)+'px;top:'+(b.top-2)+'px;width:'+(b.right-b.left+8)+'px;height:'+(b.bottom-b.top+4)+'px;background:#5499ee12;border:2px solid #5499ee;box-sizing:border-box'
-            rect.hidden=false
-            return
-          }
-          const sameLevelContent=nested.find(row=>contains(ownRect(row),x,y))
-          if(sameLevelContent){
-            const b=ownRect(sameLevelContent)
-            drag.targetId=sameLevelContent.id
-            drag.placement=y<b.top+b.height/2?'before':'after'
-            line=drag.placement==='before'?b.top:b.bottom
-          }else{
-            const target=[...nestedRows()].reverse().find(row=>{
-              if(movingIds.has(row.id)||sourceIds.some(id=>isDescendant(id,row.id)))return false
-              const full=fullRect(row)
-              const own=ownRect(row)
-              const group=row.el.querySelector<HTMLElement>(
-                ':scope > .bn-block-group, :scope > .bn-toggle-wrapper .bn-block-group'
-              )
-              const groupRect=group?.getBoundingClientRect()
-              const interior=groupRect?{
-                left:groupRect.left,right:groupRect.right,top:groupRect.top,bottom:groupRect.bottom
-              }:{left:full.left,right:full.right,top:own.bottom+2,bottom:full.bottom}
-              return interior.bottom>interior.top&&contains(interior,x,y)
-            })
-            if(target){
-              const b=fullRect(target)
-              drag.targetId=target.id
-              drag.placement='last-child'
-              rect.style.cssText='left:'+(b.left-4)+'px;top:'+(b.top-2)+'px;width:'+(b.right-b.left+8)+'px;height:'+(b.bottom-b.top+4)+'px;background:#5499ee12;border:2px solid #5499ee;box-sizing:border-box'
-              rect.hidden=false
-              return
+            const groupRect=group?.getBoundingClientRect()
+            return {
+              id:row.id,
+              parentId:editor.getParentBlock(row.id)?.id,
+              own:ownRect(row),
+              full:fullRect(row),
+              group:groupRect&&groupRect.width>0&&groupRect.height>0?groupRect:undefined
             }
-            const parentRow=parent&&nestedRows().find(row=>row.id===parent.id)
-            const outsideParent=parentRow&&!contains(fullRect(parentRow),x,y)
-            const slot=outsideParent
-              ?setLevelDrop(editor.getParentBlock(parent!.id)?.id,y,movingIds)
-              :setLevelDrop(parent?.id,y,movingIds)
-            drag.targetId=slot.targetId
-            drag.placement=slot.placement
-            line=slot.line
+          })
+          const drop=resolveBlockDrop(dropRows,sourceIds,x,y,area as DropRect)
+          drag.targetId=drop.targetId
+          drag.placement=drop.placement
+          line=drop.line
+          if(drop.targetId&&drop.placement&&line!==undefined){
+            const left=drop.left??area.left
+            const right=drop.right??area.right
+            rect.style.cssText='left:'+left+'px;top:'+line+'px;width:'+Math.max(24,right-left)+'px;height:3px;background:#5499ee;border-radius:3px;box-shadow:0 0 0 1px #5499ee55'
+            rect.hidden=false
+            return
           }
+          rect.hidden=true
+          return
         }else{
           const index=list.findIndex(r=>{const b=r.el.getBoundingClientRect();return y<b.top+b.height/2})
           drag.target=index<0?list.length:index
@@ -368,7 +289,10 @@ export function BlockSelection({editor}:{editor:BlockNoteEditor}){
       window.getSelection()?.removeAllRanges()
       x=e.clientX
       y=e.clientY
-      const sourceIds=handleDrag?[handleId!]:pickedDrag?selected():undefined
+      const selectedIds=selected()
+      const sourceIds=handleDrag
+        ?orderedIds(selectedIds.includes(handleId!)?selectedIds:[handleId!])
+        :pickedDrag?orderedIds(selectedIds):undefined
       drag={x,y:y+scroller.scrollTop,moving,target:-1,sourceId:sourceIds?.length===1?sourceIds[0]:undefined,sourceIds}
     }
     function pointer(e:PointerEvent){
