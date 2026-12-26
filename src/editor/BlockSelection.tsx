@@ -64,16 +64,37 @@ export function BlockSelection({editor}:{editor:BlockNoteEditor}){
         .filter(el=>el.getClientRects().length&&!el.closest('.fold-hidden'))
         .map(el=>({el,id:el.getAttribute('data-id')!}))
     }
+    type Row={el:HTMLElement,id:string}
+    function ownElement(row:Row){
+      return [...row.el.children].find(el=>el instanceof HTMLElement&&(
+        el.classList.contains('bn-block')||el.classList.contains('bn-block-content')||el.hasAttribute('data-content-type')
+      )) as HTMLElement|undefined
+    }
     function ownRect(row:{el:HTMLElement,id:string}){
-      const content=row.el.querySelector<HTMLElement>(':scope > .bn-block, :scope > .bn-block-content, :scope > [data-content-type]')
+      const content=ownElement(row)
       return (content||row.el).getBoundingClientRect()
+    }
+    function fullRect(row:Row){
+      const own=ownRect(row)
+      const group=[...row.el.children].find(el=>el instanceof HTMLElement&&el.classList.contains('bn-block-group')) as HTMLElement|undefined
+      const child=group?.getBoundingClientRect()
+      if(!child)return row.el.getBoundingClientRect()
+      return {
+        left:Math.min(own.left,child.left),
+        right:Math.max(own.right,child.right),
+        top:Math.min(own.top,child.top),
+        bottom:Math.max(own.bottom,child.bottom),
+      }
+    }
+    function levelRows(parentId?:string){
+      return nestedRows().filter(row=>editor.getParentBlock(row.id)?.id===parentId)
     }
     function contains(rect:{left:number,right:number,top:number,bottom:number},x:number,y:number){
       return x>=rect.left&&x<=rect.right&&y>=rect.top&&y<=rect.bottom
     }
     function siblings(id:string){
       const parent=editor.getParentBlock(id)?.id
-      return nestedRows().filter(row=>editor.getParentBlock(row.id)?.id===parent)
+      return levelRows(parent)
     }
     function isDescendant(ancestorId:string,candidateId:string){
       let parent=editor.getParentBlock(candidateId)
@@ -94,6 +115,26 @@ export function BlockSelection({editor}:{editor:BlockNoteEditor}){
         editor.insertBlocks([source],targetId,placement)
       })
       editor.setTextCursorPosition(sourceId,'start')
+    }
+    function drawLine(target:Row,placement:'before'|'after'){
+      const b=fullRect(target)
+      return placement==='before'?b.top:b.bottom
+    }
+    function setLevelDrop(parentId:string|undefined,y:number,excludeId?:string){
+      const candidates=levelRows(parentId).filter(row=>row.id!==excludeId)
+      const index=candidates.findIndex(row=>{
+        const b=fullRect(row)
+        return y<(b.top+b.bottom)/2
+      })
+      if(index<0&&candidates.length){
+        const target=candidates.at(-1)!
+        return {targetId:target.id,placement:'after' as const,line:drawLine(target,'after')}
+      }
+      if(index>=0){
+        const target=candidates[index]
+        return {targetId:target.id,placement:'before' as const,line:drawLine(target,'before')}
+      }
+      return {targetId:undefined,placement:undefined,line:undefined}
     }
     function move(target:number){
       const list=rows()
@@ -179,6 +220,7 @@ export function BlockSelection({editor}:{editor:BlockNoteEditor}){
         let line:number|undefined
         const sourceId=drag.sourceId
         if(sourceId){
+          const parent=editor.getParentBlock(sourceId)
           const nested=siblings(sourceId).filter(row=>row.id!==sourceId)
           const sameLevelContent=nested.find(row=>contains(ownRect(row),x,y))
           if(sameLevelContent){
@@ -189,31 +231,31 @@ export function BlockSelection({editor}:{editor:BlockNoteEditor}){
           }else{
             const target=[...nestedRows()].reverse().find(row=>{
               if(row.id===sourceId||isDescendant(sourceId,row.id))return false
-              const full=row.el.getBoundingClientRect()
+              const full=fullRect(row)
               const own=ownRect(row)
-              const interior={left:full.left,right:full.right,top:own.bottom+2,bottom:full.bottom}
+              const group=[...row.el.children].find(el=>el instanceof HTMLElement&&el.classList.contains('bn-block-group')) as HTMLElement|undefined
+              const groupRect=group?.getBoundingClientRect()
+              const interior=groupRect?{
+                left:groupRect.left,right:groupRect.right,top:groupRect.top,bottom:groupRect.bottom
+              }:{left:full.left,right:full.right,top:own.bottom+2,bottom:full.bottom}
               return interior.bottom>interior.top&&contains(interior,x,y)
             })
             if(target){
-              const b=target.el.getBoundingClientRect()
+              const b=fullRect(target)
               drag.targetId=target.id
               drag.placement='last-child'
-              rect.style.cssText='left:'+(b.left-4)+'px;top:'+(b.top-2)+'px;width:'+(b.width+8)+'px;height:'+(b.height+4)+'px;background:#5499ee12;border:2px solid #5499ee;box-sizing:border-box'
+              rect.style.cssText='left:'+(b.left-4)+'px;top:'+(b.top-2)+'px;width:'+(b.right-b.left+8)+'px;height:'+(b.bottom-b.top+4)+'px;background:#5499ee12;border:2px solid #5499ee;box-sizing:border-box'
               rect.hidden=false
               return
             }
-            const index=nested.findIndex(r=>y<r.el.getBoundingClientRect().top+r.el.getBoundingClientRect().height/2)
-            if(index<0&&nested.length){
-              drag.targetId=nested.at(-1)!.id
-              drag.placement='after'
-            }else if(index>=0){
-              drag.targetId=nested[index].id
-              drag.placement='before'
-            }else{
-              drag.targetId=undefined
-              drag.placement=undefined
-            }
-            line=index>=0?nested[index]?.el.getBoundingClientRect().top:nested.at(-1)?.el.getBoundingClientRect().bottom
+            const parentRow=parent&&nestedRows().find(row=>row.id===parent.id)
+            const outsideParent=parentRow&&!contains(fullRect(parentRow),x,y)
+            const slot=outsideParent
+              ?setLevelDrop(editor.getParentBlock(parent!.id)?.id,y)
+              :setLevelDrop(parent?.id,y,sourceId)
+            drag.targetId=slot.targetId
+            drag.placement=slot.placement
+            line=slot.line
           }
         }else{
           const index=list.findIndex(r=>{const b=r.el.getBoundingClientRect();return y<b.top+b.height/2})
