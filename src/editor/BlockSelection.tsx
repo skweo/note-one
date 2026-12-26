@@ -291,7 +291,8 @@ export function BlockSelection({editor}:{editor:BlockNoteEditor}){
       const handle=el.closest('.bn-side-menu-button')?.querySelector('[data-test="dragHandle"]')
       const handleId=handle?.getAttribute('data-side-menu-block-id')||undefined
       const handleDrag=!!handleId && !!el.closest('.desktop')
-      const moving=handleDrag || (!!el.closest('.picked-grip')&&!!selected().length)
+      const pickedDrag=!!el.closest('.picked-grip')&&selected().length===1
+      const moving=handleDrag || pickedDrag || (!!el.closest('.picked-grip')&&!!selected().length)
       if(bar.current?.contains(el)&&!moving)return
       stop()
       if(handleDrag){
@@ -313,7 +314,7 @@ export function BlockSelection({editor}:{editor:BlockNoteEditor}){
       window.getSelection()?.removeAllRanges()
       x=e.clientX
       y=e.clientY
-      drag={x,y:y+scroller.scrollTop,moving,target:-1,sourceId:handleDrag?handleId:undefined}
+      drag={x,y:y+scroller.scrollTop,moving,target:-1,sourceId:handleDrag?handleId:pickedDrag?selected()[0]:undefined}
     }
     function pointer(e:PointerEvent){
       if(!drag)return
