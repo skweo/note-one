@@ -64,6 +64,13 @@ export function BlockSelection({editor}:{editor:BlockNoteEditor}){
         .filter(el=>el.getClientRects().length&&!el.closest('.fold-hidden'))
         .map(el=>({el,id:el.getAttribute('data-id')!}))
     }
+    function ownRect(row:{el:HTMLElement,id:string}){
+      const content=row.el.querySelector<HTMLElement>(':scope > .bn-block, :scope > .bn-block-content, :scope > [data-content-type]')
+      return (content||row.el).getBoundingClientRect()
+    }
+    function contains(rect:{left:number,right:number,top:number,bottom:number},x:number,y:number){
+      return x>=rect.left&&x<=rect.right&&y>=rect.top&&y<=rect.bottom
+    }
     function siblings(id:string){
       const parent=editor.getParentBlock(id)?.id
       return nestedRows().filter(row=>editor.getParentBlock(row.id)?.id===parent)
@@ -172,32 +179,42 @@ export function BlockSelection({editor}:{editor:BlockNoteEditor}){
         let line:number|undefined
         const sourceId=drag.sourceId
         if(sourceId){
-          const target=nestedRows().find(row=>{
-            if(row.id===sourceId||isDescendant(sourceId,row.id))return false
-            const b=row.el.getBoundingClientRect()
-            return x>=b.left&&x<=b.right&&y>=b.top&&y<=b.bottom
-          })
-          if(target){
-            const b=target.el.getBoundingClientRect()
-            drag.targetId=target.id
-            drag.placement='last-child'
-            rect.style.cssText='left:'+(b.left-4)+'px;top:'+(b.top-2)+'px;width:'+(b.width+8)+'px;height:'+(b.height+4)+'px;background:#5499ee12;border:2px solid #5499ee;box-sizing:border-box'
-            rect.hidden=false
-            return
-          }
           const nested=siblings(sourceId).filter(row=>row.id!==sourceId)
-          const index=nested.findIndex(r=>{const b=r.el.getBoundingClientRect();return y<b.top+b.height/2})
-          if(index<0&&nested.length){
-            drag.targetId=nested.at(-1)!.id
-            drag.placement='after'
-          }else if(index>=0){
-            drag.targetId=nested[index].id
-            drag.placement='before'
+          const sameLevelContent=nested.find(row=>contains(ownRect(row),x,y))
+          if(sameLevelContent){
+            const b=ownRect(sameLevelContent)
+            drag.targetId=sameLevelContent.id
+            drag.placement=y<b.top+b.height/2?'before':'after'
+            line=drag.placement==='before'?b.top:b.bottom
           }else{
-            drag.targetId=undefined
-            drag.placement=undefined
+            const target=[...nestedRows()].reverse().find(row=>{
+              if(row.id===sourceId||isDescendant(sourceId,row.id))return false
+              const full=row.el.getBoundingClientRect()
+              const own=ownRect(row)
+              const interior={left:full.left,right:full.right,top:own.bottom+2,bottom:full.bottom}
+              return interior.bottom>interior.top&&contains(interior,x,y)
+            })
+            if(target){
+              const b=target.el.getBoundingClientRect()
+              drag.targetId=target.id
+              drag.placement='last-child'
+              rect.style.cssText='left:'+(b.left-4)+'px;top:'+(b.top-2)+'px;width:'+(b.width+8)+'px;height:'+(b.height+4)+'px;background:#5499ee12;border:2px solid #5499ee;box-sizing:border-box'
+              rect.hidden=false
+              return
+            }
+            const index=nested.findIndex(r=>y<r.el.getBoundingClientRect().top+r.el.getBoundingClientRect().height/2)
+            if(index<0&&nested.length){
+              drag.targetId=nested.at(-1)!.id
+              drag.placement='after'
+            }else if(index>=0){
+              drag.targetId=nested[index].id
+              drag.placement='before'
+            }else{
+              drag.targetId=undefined
+              drag.placement=undefined
+            }
+            line=index>=0?nested[index]?.el.getBoundingClientRect().top:nested.at(-1)?.el.getBoundingClientRect().bottom
           }
-          line=index>=0?nested[index]?.el.getBoundingClientRect().top:nested.at(-1)?.el.getBoundingClientRect().bottom
         }else{
           const index=list.findIndex(r=>{const b=r.el.getBoundingClientRect();return y<b.top+b.height/2})
           drag.target=index<0?list.length:index
