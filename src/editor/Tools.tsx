@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState} from 'react'
+import {useState} from 'react'
 import {FormattingToolbar, getFormattingToolbarItems, useBlockNoteEditor, useComponentsContext, useEditorState} from '@blocknote/react'
 import {TextSelection} from '@tiptap/pm/state'
 import {insertMath} from '../math/insert'
@@ -55,54 +55,38 @@ function ColorPalette(){
   const editor=useBlockNoteEditor()
   const Components=useComponentsContext()!
   const [open,setOpen]=useState(false)
-  const [position,setPosition]=useState<{left:number;top:number}>({left:0,top:0})
-  const anchor=useRef<HTMLSpanElement>(null)
-  const panel=useRef<HTMLDivElement>(null)
   const active=useEditorState({editor,selector:({editor})=>({
     text:editor.getActiveStyles().textColor||'default',
     background:editor.getActiveStyles().backgroundColor||'default'
   })})
-  useEffect(()=>{
-    if(!open)return
-    function outside(event:PointerEvent){
-      if(!anchor.current?.contains(event.target as Node)&&!panel.current?.contains(event.target as Node))setOpen(false)
-    }
-    function escape(event:KeyboardEvent){if(event.key==='Escape'){event.preventDefault();setOpen(false)}}
-    document.addEventListener('pointerdown',outside,true)
-    document.addEventListener('keydown',escape,true)
-    return ()=>{document.removeEventListener('pointerdown',outside,true);document.removeEventListener('keydown',escape,true)}
-  },[open])
-  function show(){
-    const rect=anchor.current?.getBoundingClientRect()
-    if(!rect)return
-    const width=272,height=112,gap=8
-    setPosition({left:Math.max(8,Math.min(rect.left,window.innerWidth-width-8)),top:rect.bottom+height+gap<=window.innerHeight?rect.bottom+gap:Math.max(8,rect.top-height-gap)})
-    setOpen(value=>!value)
-  }
   function apply(kind:'text'|'background',color:(typeof colors)[number]){
     const key=kind==='text'?'textColor':'backgroundColor'
     if(color==='default')editor.removeStyles({[key]:color})
     else editor.addStyles({[key]:color})
     editor.focus()
-    setOpen(false)
   }
-  return <span className="color-palette-anchor" ref={anchor}>
-    <Components.FormattingToolbar.Button className="bn-toolbar-button" label="颜色" mainTooltip="颜色"
-      icon={<Palette size={18}/>} isSelected={open} onClick={show}/>
-    {open&&<div className="color-palette" ref={panel} role="dialog" aria-label="文字与背景颜色"
-      style={{left:position.left,top:position.top}} onMouseDown={event=>event.preventDefault()}>
-      {(['text','background'] as const).map(kind=><section className="color-palette-row" key={kind}>
-        <span className="color-palette-label">{kind==='text'?'字体颜色':'背景颜色'}</span>
+  return <Components.Generic.Menu.Root portalElement={editor.domElement??null} onOpenChange={setOpen}>
+    <Components.Generic.Menu.Trigger>
+      <Components.FormattingToolbar.Button className="bn-toolbar-button" label="颜色" mainTooltip="颜色"
+        icon={<Palette size={18}/>} isSelected={open}/>
+    </Components.Generic.Menu.Trigger>
+    <Components.Generic.Menu.Dropdown className="bn-menu-dropdown color-palette">
+      {(['text','background'] as const).map(kind=><div className="color-palette-group" key={kind}>
+        <Components.Generic.Menu.Label className="color-palette-label">
+          {kind==='text'?'字体颜色':'背景颜色'}
+        </Components.Generic.Menu.Label>
         <div className="color-palette-grid">
-          {colors.map(color=><button key={color} type="button" title={colorLabels[color]}
-            aria-label={`${kind==='text'?'字体颜色':'背景颜色'}：${colorLabels[color]}`}
-            aria-pressed={active?.[kind]===color} className={`color-swatch ${color==='default'?'is-default':''} ${kind==='text'?'text-swatch':'background-swatch'}`}
-            style={color==='default'?undefined:{'--swatch-color':`var(--bn-highlight-${color}-${kind==='text'?'text':'background'})`} as React.CSSProperties}
-            onClick={()=>apply(kind,color)}>{kind==='text'?'A':''}</button>)}
+          {colors.map(color=><Components.Generic.Menu.Item key={color}
+            className={`color-swatch ${active?.[kind]===color?'is-active':''}`}
+            icon={<span className={`color-marker ${color==='default'?'is-default':''} ${kind==='text'?'text-swatch':'background-swatch'}`}
+              style={color==='default'?undefined:{'--swatch-color':`var(--bn-highlight-${color}-${kind==='text'?'text':'background'})`} as React.CSSProperties}>{kind==='text'?'A':''}</span>}
+            onClick={()=>apply(kind,color)}>
+            <span className="color-swatch-label">{colorLabels[color]}</span>
+          </Components.Generic.Menu.Item>)}
         </div>
-      </section>)}
-    </div>}
-  </span>
+      </div>)}
+    </Components.Generic.Menu.Dropdown>
+  </Components.Generic.Menu.Root>
 }
 
 export function SelectionToolbar(){
