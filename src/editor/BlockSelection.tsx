@@ -68,12 +68,20 @@ export function BlockSelection({editor}:{editor:BlockNoteEditor}){
       const parent=editor.getParentBlock(id)?.id
       return nestedRows().filter(row=>editor.getParentBlock(row.id)?.id===parent)
     }
-    function moveNested(sourceId:string,targetId:string,placement:'before'|'after'){
+    function isDescendant(ancestorId:string,candidateId:string){
+      let parent=editor.getParentBlock(candidateId)
+      while(parent){
+        if(parent.id===ancestorId)return true
+        parent=editor.getParentBlock(parent.id)
+      }
+      return false
+    }
+    function moveNested(sourceId:string,targetId:string,placement:'before'|'after'|'first-child'|'last-child'){
       if(sourceId===targetId)return
       const source=editor.getBlock(sourceId)
       const target=editor.getBlock(targetId)
       if(!source||!target)return
-      if(editor.getParentBlock(sourceId)?.id!==editor.getParentBlock(targetId)?.id)return
+      if(isDescendant(sourceId,targetId))return
       editor.transact(()=>{
         editor.removeBlocks([sourceId])
         editor.insertBlocks([source],targetId,placement)
@@ -139,7 +147,7 @@ export function BlockSelection({editor}:{editor:BlockNoteEditor}){
       e.clipboardData.setData('text/html',editor.blocksToFullHTML(items))
       if(e.type==='cut')action.current('delete')
     }
-    let drag:{x:number,y:number,moving:boolean,target:number,sourceId?:string,targetId?:string,placement?:'before'|'after'}|undefined
+    let drag:{x:number,y:number,moving:boolean,target:number,sourceId?:string,targetId?:string,placement?:'before'|'after'|'first-child'|'last-child'}|undefined
     let x=0,y=0,frame=0
     let desktopDragging=false
     function stop(){
@@ -164,6 +172,19 @@ export function BlockSelection({editor}:{editor:BlockNoteEditor}){
         let line:number|undefined
         const sourceId=drag.sourceId
         if(sourceId){
+          const target=nestedRows().find(row=>{
+            if(row.id===sourceId||isDescendant(sourceId,row.id))return false
+            const b=row.el.getBoundingClientRect()
+            return x>=b.left&&x<=b.right&&y>=b.top&&y<=b.bottom
+          })
+          if(target){
+            const b=target.el.getBoundingClientRect()
+            drag.targetId=target.id
+            drag.placement='last-child'
+            rect.style.cssText='left:'+(b.left-4)+'px;top:'+(b.top-2)+'px;width:'+(b.width+8)+'px;height:'+(b.height+4)+'px;background:#5499ee12;border:2px solid #5499ee;box-sizing:border-box'
+            rect.hidden=false
+            return
+          }
           const nested=siblings(sourceId).filter(row=>row.id!==sourceId)
           const index=nested.findIndex(r=>{const b=r.el.getBoundingClientRect();return y<b.top+b.height/2})
           if(index<0&&nested.length){
