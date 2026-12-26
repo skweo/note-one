@@ -1,11 +1,11 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { ReactFlow, ReactFlowProvider, Background, Handle, NodeResizer, ConnectionMode, Position, MarkerType, SelectionMode, addEdge, applyNodeChanges, applyEdgeChanges, useReactFlow, useViewport, type NodeProps } from '@xyflow/react'
+import { ReactFlow, ReactFlowProvider, Background, BackgroundVariant, Handle, NodeResizer, ConnectionMode, Position, MarkerType, SelectionMode, addEdge, applyNodeChanges, applyEdgeChanges, useReactFlow, useViewport, type NodeProps } from '@xyflow/react'
 import {Circuit} from './Circuit'
 import {passages} from './knowledge'
 import {titleOf} from './base/model'
-import {Network,GitFork,CircuitBoard,RotateCw,FileText, ImagePlus, Maximize, Minus, Plus, Scan, SquarePen, Trash2, Workflow, ExternalLink, CircleHelp, X, MousePointer2, Move, AlignLeft, AlignCenterVertical, AlignCenterHorizontal, Grid3X3, Smile, UserRound, FolderKanban, Tag, Copy, Power, Rotate3D, Palette, Type, Bold, ArrowRight, Waypoints } from 'lucide-react'
+import {Network,GitFork,CircuitBoard,RotateCw,FileText, ImagePlus, Maximize, Minus, Plus, Scan, SquarePen, Trash2, Workflow, ExternalLink, CircleHelp, X, MousePointer2, Move, AlignLeft, AlignCenterVertical, AlignCenterHorizontal, Grid3X3, LayoutGrid, Smile, UserRound, FolderKanban, Tag, Copy, Power, Rotate3D, Palette, Type, Bold, ArrowRight, Waypoints } from 'lucide-react'
 import '@xyflow/react/dist/style.css'
-import { addBranch,layoutTopics,linkGraph,components,card,normaliseEmojiCards, serialise, type Board, type Graph, type Card } from './graph'
+import { addBranch,arrangeGrid,layoutTopics,linkGraph,components,card,normaliseEmojiCards, serialise, type Board, type Graph, type Card, type GridStyle } from './graph'
 import { extractText, type Note } from './storage'
 import {MathText} from './math/Math'
 import {analyseCircuit, type CircuitAnalysis} from './circuitState'
@@ -274,6 +274,16 @@ function Workspace({jump,theme,initial,save,notes,open,actions}:Props){
       return {...n,position:p}
     }):live.current.nodes})
   }
+  function arrange(){
+    const selectedIds=new Set(live.current.nodes.filter(node=>node.selected).map(node=>node.id))
+    commit(arrangeGrid(live.current,selectedIds.size?selectedIds:undefined,live.current.gridSize||24))
+  }
+  function setGridSize(size:number){
+    commit({...live.current,gridSize:size})
+  }
+  function setGridStyle(style:GridStyle){
+    commit({...live.current,gridStyle:style,background:style==='blank'?'blank':'dots'})
+  }
   function setEdge(id:string, patch:Partial<import('@xyflow/react').Edge>){
     commit({...live.current,edges:live.current.edges.map(e=>e.id===id?{...e,...patch}:e)})
   }
@@ -336,6 +346,8 @@ function Workspace({jump,theme,initial,save,notes,open,actions}:Props){
     fitNext()
   }
   const selected=graph.nodes.some(n=>n.selected)||graph.edges.some(e=>e.selected)
+  const gridSize=graph.gridSize||24
+  const gridStyle:GridStyle=graph.gridStyle??(graph.background==='blank'?'blank':'dots')
   return <div className="workspace" ref={wrap}>
     <Context.Provider value={{editing,edit,notes,open,powered,analysis:circuit,change:(id,text)=>{
       const g=live.current
@@ -346,7 +358,7 @@ function Workspace({jump,theme,initial,save,notes,open,actions}:Props){
         defaultViewport={initial.viewport} minZoom={.08} maxZoom={4} colorMode={theme}
         connectionMode={ConnectionMode.Loose} defaultEdgeOptions={edgesStyle}
         deleteKeyCode={null} zoomOnDoubleClick={false} selectionOnDrag={mode==='select'} panOnDrag={mode==='pan'} selectionMode={SelectionMode.Partial}
-        snapToGrid={graph.snapToGrid!==false} snapGrid={[24,24]}
+        snapToGrid={graph.snapToGrid!==false} snapGrid={[gridSize,gridSize]}
         onDoubleClick={e=>{if((e.target as HTMLElement).classList.contains('react-flow__pane'))add(card('',0,0),{x:e.clientX,y:e.clientY})}}
         onPaneClick={()=>edit(null)}
         onPaneContextMenu={e=>{e.preventDefault();setMenu({kind:'pane',x:e.clientX,y:e.clientY})}}
@@ -372,7 +384,7 @@ function Workspace({jump,theme,initial,save,notes,open,actions}:Props){
           const edges=addEdge({...c,type:circuit?'step':'default',data:{direction:'forward'},style:{stroke:circuit?'var(--accent)':'#91a09d',strokeWidth:circuit?2.4:1.8}},g.edges)
           if(edges.length>g.edges.length)commit({...g,edges})
         }}>
-        {graph.background!=='blank'&&<Background gap={24} size={1.2} color={theme==='dark'?'#444c4a':'#b8c9c0'}/>}
+        {gridStyle!=='blank'&&<Background variant={gridStyle==='lines'?BackgroundVariant.Lines:BackgroundVariant.Dots} gap={gridSize} size={gridSize>=48?1.4:1.2} color={theme==='dark'?'#444c4a':'#b8c9c0'}/>}
       </ReactFlow>
     </Context.Provider>
     {!graph.nodes.length&&<div className="blank">
@@ -389,7 +401,11 @@ function Workspace({jump,theme,initial,save,notes,open,actions}:Props){
       <button title="拖动画布模式" aria-pressed={mode==='pan'} onClick={()=>{setMode('pan');commit({...live.current,mode:'pan'})}}><Move/></button>
       <button title="框选模式" aria-pressed={mode==='select'} onClick={()=>{setMode('select');commit({...live.current,mode:'select'})}}><MousePointer2/></button>
       <button title="网格吸附" aria-pressed={graph.snapToGrid!==false} onClick={()=>commit({...live.current,snapToGrid:graph.snapToGrid===false})}><Grid3X3/></button>
-      <button title="网格或空白背景" onClick={()=>commit({...live.current,background:graph.background==='blank'?'dots':'blank'})}><span className="background-dot"/></button>
+      <div className="grid-size-tools" role="group" aria-label="网格尺寸">
+        {[12,24,48].map(size=><button key={size} title={`网格 ${size}px`} aria-pressed={gridSize===size} onClick={()=>setGridSize(size)}>{size}</button>)}
+      </div>
+      <button title={`网格样式：${gridStyle==='dots'?'点阵':gridStyle==='lines'?'线格':'空白'}，点击切换`} onClick={()=>setGridStyle(gridStyle==='dots'?'lines':gridStyle==='lines'?'blank':'dots')}><span className={'background-dot '+(gridStyle==='lines'?'lines':'')}/></button>
+      <button title="网格整理卡片" onClick={arrange}><LayoutGrid/></button>
       {selected&&<><i/><button title="左对齐" onClick={()=>align('left')}><AlignLeft/></button><button title="水平居中" onClick={()=>align('hcenter')}><AlignCenterHorizontal/></button><button title="垂直居中" onClick={()=>align('vcenter')}><AlignCenterVertical/></button></>}
     </div>
     {panel==='graph'&&<div className="diagram-box">
@@ -488,7 +504,8 @@ function Workspace({jump,theme,initial,save,notes,open,actions}:Props){
         <div className="context-title">画布</div>
         <button onClick={()=>{add(card('',0,0),{x:menu.x,y:menu.y});closeMenu()}}><SquarePen/>添加文字</button>
         <button onClick={()=>openEmoji({x:menu.x,y:menu.y})}><Smile/>选择 Emoji</button>
-        <button onClick={()=>{commit({...live.current,background:graph.background==='blank'?'dots':'blank'});closeMenu()}}><Grid3X3/>切换背景</button>
+        <button onClick={()=>{arrange();closeMenu()}}><LayoutGrid/>网格整理卡片</button>
+        <button onClick={()=>{setGridStyle(gridStyle==='blank'?'dots':'blank');closeMenu()}}><Grid3X3/>切换背景</button>
       </>}
     </div>}
     {error&&<div className="toast">{error}</div>}

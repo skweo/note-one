@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {mergeNote} from '../src/merge.ts'
 import {passages,search,remapLinks,wikiLinkBlock} from '../src/knowledge.ts'
 import {relationIndex} from '../src/base/model.ts'
-import {addBranch,layoutTopics,linkGraph,card,normaliseEmojiCards,readBoard} from '../src/graph.ts'
+import {addBranch,arrangeGrid,layoutTopics,linkGraph,card,normaliseEmojiCards,readBoard} from '../src/graph.ts'
 
 const original={id:'a',title:'原文',body:[{type:'paragraph',content:'起点'}],updated:1,folder:'工作',trash:false}
 const edited={...original,body:[{type:'paragraph',content:'保存的文字'}],updated:2}
@@ -90,4 +90,26 @@ test('stale differently sized emoji copies are removed while intentional duplica
   const result=normaliseEmojiCards([current,stale,intentional])
   assert.equal(result.length,2)
   assert.ok(result.every(item=>item.width===64&&item.height===64&&item.data.fontSize===42))
+})
+
+test('canvas grid arrangement keeps card sizes and leaves decorative nodes alone',()=>{
+  const first=card('A',17,19,120,50)
+  const second=card('B',310,21,180,90)
+  const emoji=card('😀',600,20,64,64)
+  emoji.data={...emoji.data,shape:'emoji',emoji:'😀'}
+  const part=card('R',640,160,120,64)
+  part.data={...part.data,part:'电阻'}
+  const result=arrangeGrid({nodes:[first,second,emoji,part],edges:[]},undefined,24)
+  assert.deepEqual(result.nodes.slice(0,2).map(node=>node.position),[{x:0,y:0},{x:168,y:0}])
+  assert.deepEqual(result.nodes[1].width,180)
+  assert.deepEqual(result.nodes[2].position,{x:600,y:20})
+  assert.deepEqual(result.nodes[3].position,{x:640,y:160})
+})
+
+test('selected grid arrangement can include an explicitly selected decorative node',()=>{
+  const emoji=card('😀',100,100,64,64)
+  emoji.data={...emoji.data,shape:'emoji',emoji:'😀'}
+  const text=card('A',300,100,120,50)
+  const result=arrangeGrid({nodes:[emoji,text],edges:[]},new Set([emoji.id,text.id]),12)
+  assert.deepEqual(result.nodes.map(node=>node.position),[{x:96,y:96},{x:184,y:96}])
 })

@@ -5,7 +5,8 @@ export type ComponentName=typeof components[number]
 export type EntityType='person'|'project'|'note'|'custom'
 export type ShapeType='emoji'
 export type Card=Node<{text:string,image?:string,noteId?:string,topic?:boolean,parent?:string,part?:ComponentName,vertical?:boolean,vertex?:boolean,rotation?:number,flipX?:boolean,flipY?:boolean,color?:string,fontColor?:string,fontSize?:number,bold?:boolean,entityType?:EntityType,shape?:ShapeType,emoji?:string,points?:string,active?:boolean,strokeWidth?:number,strokeOpacity?:number},'card'>
-export type Graph={nodes:Card[],edges:Edge[],background?:'dots'|'blank',snapToGrid?:boolean,mode?:'pan'|'select'}
+export type GridStyle='dots'|'lines'|'blank'
+export type Graph={nodes:Card[],edges:Edge[],background?:'dots'|'blank',gridSize?:number,gridStyle?:GridStyle,snapToGrid?:boolean,mode?:'pan'|'select'}
 export type Board=Graph & {viewport?:Viewport}
 
 export function card(text:string,x:number,y:number,width=248,height=110):Card{
@@ -21,9 +22,42 @@ export function serialise(board:Graph):Graph{
       label:typeof label==='string'?label:undefined,style,markerEnd,data
     })),
     background:board.background,
+    gridSize:normaliseGridSize(board.gridSize),
+    gridStyle:board.gridStyle??(board.background==='blank'?'blank':'dots'),
     snapToGrid:board.snapToGrid,
     mode:board.mode
   }
+}
+
+function normaliseGridSize(value:number|undefined):number{
+  if(value===12||value===48)return value
+  return 24
+}
+
+/** Arrange ordinary canvas cards into a readable grid while preserving links and card sizes. */
+export function arrangeGrid(g:Graph, ids?:Set<string>, gridSize=24):Graph{
+  const size=normaliseGridSize(gridSize)
+  const targets=g.nodes.filter(node=>ids?ids.has(node.id):!node.data.part&&node.data.shape!=='emoji')
+    .sort((a,b)=>a.position.y-b.position.y||a.position.x-b.position.x)
+  if(targets.length<2)return g
+  const columns=Math.max(1,Math.ceil(Math.sqrt(targets.length)))
+  const originX=Math.floor(Math.min(...targets.map(node=>node.position.x))/size)*size
+  const originY=Math.floor(Math.min(...targets.map(node=>node.position.y))/size)*size
+  const columnWidths=Array.from({length:columns},(_,column)=>Math.max(...targets.filter((_,index)=>index%columns===column).map(node=>node.width||0),0))
+  const rowHeights=Array.from({length:Math.ceil(targets.length/columns)},(_,row)=>Math.max(...targets.slice(row*columns,(row+1)*columns).map(node=>node.height||0),0))
+  const columnX=columnWidths.reduce<number[]>((values,width,index)=>{
+    values[index]=(values[index-1]??originX)+(index?columnWidths[index-1]+size*2:0)
+    return values
+  },[])
+  const rowY=rowHeights.reduce<number[]>((values,height,index)=>{
+    values[index]=(values[index-1]??originY)+(index?rowHeights[index-1]+size*2:0)
+    return values
+  },[])
+  const positions=new Map(targets.map((node,index)=>[node.id,{x:columnX[index%columns],y:rowY[Math.floor(index/columns)]}]))
+  return {...g,nodes:g.nodes.map(node=>{
+    const position=positions.get(node.id)
+    return position?{...node,position}:node
+  })}
 }
 
 // Keep decorative Emoji cards consistent when loading boards created by older
