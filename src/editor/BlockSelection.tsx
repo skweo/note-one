@@ -66,9 +66,9 @@ export function BlockSelection({editor}:{editor:BlockNoteEditor}){
     }
     type Row={el:HTMLElement,id:string}
     function ownElement(row:Row){
-      return [...row.el.children].find(el=>el instanceof HTMLElement&&(
-        el.classList.contains('bn-block')||el.classList.contains('bn-block-content')||el.hasAttribute('data-content-type')
-      )) as HTMLElement|undefined
+      return row.el.querySelector<HTMLElement>(
+        ':scope > .bn-block-content, :scope > .bn-toggle-wrapper .bn-block-content'
+      )
     }
     function ownRect(row:{el:HTMLElement,id:string}){
       const content=ownElement(row)
@@ -76,7 +76,9 @@ export function BlockSelection({editor}:{editor:BlockNoteEditor}){
     }
     function fullRect(row:Row){
       const own=ownRect(row)
-      const group=[...row.el.children].find(el=>el instanceof HTMLElement&&el.classList.contains('bn-block-group')) as HTMLElement|undefined
+      const group=row.el.querySelector<HTMLElement>(
+        ':scope > .bn-block-group, :scope > .bn-toggle-wrapper .bn-block-group'
+      )
       const child=group?.getBoundingClientRect()
       if(!child)return row.el.getBoundingClientRect()
       return {
@@ -104,24 +106,26 @@ export function BlockSelection({editor}:{editor:BlockNoteEditor}){
       }
       return false
     }
-    function moveNested(sourceId:string,targetId:string,placement:'before'|'after'|'first-child'|'last-child'){
-      if(sourceId===targetId)return
-      const source=editor.getBlock(sourceId)
+    function moveNested(sourceIds:string[],targetId:string,placement:'before'|'after'|'first-child'|'last-child'){
+      const ids=[...new Set(sourceIds)]
+      const roots=ids.filter(id=>!ids.some(other=>other!==id&&isDescendant(other,id)))
+      if(!roots.length||roots.includes(targetId)||roots.some(id=>isDescendant(id,targetId)))return
+      const sources=roots.map(id=>editor.getBlock(id)).filter((block):block is Block=>!!block)
       const target=editor.getBlock(targetId)
-      if(!source||!target)return
-      if(isDescendant(sourceId,targetId))return
+      if(sources.length!==roots.length||!target)return
       editor.transact(()=>{
-        editor.removeBlocks([sourceId])
-        editor.insertBlocks([source],targetId,placement)
+        editor.removeBlocks(roots)
+        editor.insertBlocks(sources,targetId,placement)
       })
-      editor.setTextCursorPosition(sourceId,'start')
+      editor.setTextCursorPosition(roots[0],'start')
     }
     function drawLine(target:Row,placement:'before'|'after'){
       const b=fullRect(target)
       return placement==='before'?b.top:b.bottom
     }
-    function setLevelDrop(parentId:string|undefined,y:number,excludeId?:string){
-      const candidates=levelRows(parentId).filter(row=>row.id!==excludeId)
+    function setLevelDrop(parentId:string|undefined,y:number,exclude?:string|Set<string>){
+      const excluded=typeof exclude==='string'?new Set([exclude]):exclude
+      const candidates=levelRows(parentId).filter(row=>!excluded?.has(row.id))
       const index=candidates.findIndex(row=>{
         const b=fullRect(row)
         return y<(b.top+b.bottom)/2
@@ -139,24 +143,28 @@ export function BlockSelection({editor}:{editor:BlockNoteEditor}){
     function move(target:number){
       const list=rows()
       const ids=new Set(selected())
-      const selectedIndexes=list.map((r,index)=>ids.has(r.nodes[0].attrs.id)?index:-1).filter(index=>index>=0)
+      const topNodes=list.flatMap(r=>r.nodes)
+      const moving=topNodes.filter(node=>ids.has(String(node.attrs.id)))
+      if(!moving.length||target<0||target>list.length)return
+      const selectedIndexes=list.map((row,index)=>row.nodes.some(node=>ids.has(String(node.attrs.id)))?index:-1).filter(index=>index>=0)
       if(!selectedIndexes.length)return
-      const a=Math.min(...selectedIndexes)
-      const b=Math.max(...selectedIndexes)+1
-      if(target<0||target>list.length||(target>=a&&target<=b))return
-      const start=list[Math.min(a,target)].pos
-      const end=list[Math.max(b,target)]?.pos??view.state.doc.content.size-1
-      const chunk=list.slice(a,b)
-      const order=target<a?[...chunk,...list.slice(target,a)]:[...list.slice(b,target),...chunk]
-      const tr=closeHistory(view.state.tr).replaceWith(start,end,Fragment.fromArray(order.flatMap(r=>r.nodes)))
+      const remaining=topNodes.filter(node=>!ids.has(String(node.attrs.id)))
+      const beforeTarget=target>=list.length
+        ?remaining.length
+        :list.slice(0,target).reduce((count,row)=>count+row.nodes.filter(node=>!ids.has(String(node.attrs.id))).length,0)
+      const order=[...remaining.slice(0,beforeTarget),...moving,...remaining.slice(beforeTarget)]
+      const currentIds=topNodes.map(node=>String(node.attrs.id))
+      const nextIds=order.map(node=>String(node.attrs.id))
+      if(currentIds.length===nextIds.length&&currentIds.every((id,index)=>id===nextIds[index]))return
+      const start=1
+      const end=view.state.doc.content.size-1
+      const tr=closeHistory(view.state.tr).replaceWith(start,end,Fragment.fromArray(order))
       tr.setSelection(Selection.near(tr.doc.resolve(start+1)))
       view.dispatch(tr.setMeta(key,[...ids]))
-      view.dispatch(closeHistory(view.state.tr))
-      rows().find(r=>ids.has(r.nodes[0].attrs.id))?.el.scrollIntoView({block:'nearest'})
+      view.dom.querySelector<HTMLElement>('[data-node-type="blockContainer"][data-id="'+moving[0].attrs.id+'"]')?.scrollIntoView({block:'nearest'})
     }
     const blocks=()=>{
-      const ids=new Set(selected())
-      return editor.document.filter(b=>ids.has(b.id))
+      return selected().map(id=>editor.getBlock(id)).filter((block):block is Block=>!!block)
     }
     action.current=cmd=>{
       const items=blocks()
@@ -175,8 +183,10 @@ export function BlockSelection({editor}:{editor:BlockNoteEditor}){
       }
       if(cmd==='up'||cmd==='down'){
         const list=rows()
-        const picked=(r:typeof list[number])=>selected().includes(r.nodes[0].attrs.id)
-        move(cmd==='up'?list.findIndex(picked)-1:list.length-[...list].reverse().findIndex(picked)+1)
+        const ids=new Set(selected())
+        const indexes=list.map((row,index)=>row.nodes.some(node=>ids.has(String(node.attrs.id)))?index:-1).filter(index=>index>=0)
+        if(!indexes.length)return
+        move(cmd==='up'?Math.min(...indexes)-1:Math.max(...indexes)+2)
         return
       }
       view.dispatch(closeHistory(view.state.tr))
@@ -195,7 +205,7 @@ export function BlockSelection({editor}:{editor:BlockNoteEditor}){
       e.clipboardData.setData('text/html',editor.blocksToFullHTML(items))
       if(e.type==='cut')action.current('delete')
     }
-    let drag:{x:number,y:number,moving:boolean,target:number,sourceId?:string,targetId?:string,placement?:'before'|'after'|'first-child'|'last-child'}|undefined
+    let drag:{x:number,y:number,moving:boolean,target:number,sourceId?:string,sourceIds?:string[],targetId?:string,placement?:'before'|'after'|'first-child'|'last-child'}|undefined
     let x=0,y=0,frame=0
     let desktopDragging=false
     function stop(){
@@ -217,11 +227,53 @@ export function BlockSelection({editor}:{editor:BlockNoteEditor}){
       const list=rows()
       const area=view.dom.getBoundingClientRect()
       if(drag.moving){
+        drag.targetId=undefined
+        drag.placement=undefined
         let line:number|undefined
         const sourceId=drag.sourceId
-        if(sourceId){
-          const parent=editor.getParentBlock(sourceId)
-          const nested=siblings(sourceId).filter(row=>row.id!==sourceId)
+        const sourceIds=drag.sourceIds??(sourceId?[sourceId]:[])
+        if(sourceIds.length){
+          const anchorId=sourceIds[0]
+          const parent=editor.getParentBlock(anchorId)
+          const movingIds=new Set(sourceIds)
+          const nested=siblings(anchorId).filter(row=>!movingIds.has(row.id))
+          const groupTarget=[...nestedRows()].reverse().find(row=>{
+            if(movingIds.has(row.id)||sourceIds.some(id=>isDescendant(id,row.id)))return false
+            const group=row.el.querySelector<HTMLElement>(
+              ':scope > .bn-block-group, :scope > .bn-toggle-wrapper .bn-block-group'
+            )
+            const b=group?.getBoundingClientRect()
+            return !!b&&b.width>0&&b.height>0&&contains(b,x,y)
+          })
+          if(groupTarget){
+            const b=fullRect(groupTarget)
+            drag.targetId=groupTarget.id
+            drag.placement='last-child'
+            rect.style.cssText='left:'+(b.left-4)+'px;top:'+(b.top-2)+'px;width:'+(b.right-b.left+8)+'px;height:'+(b.bottom-b.top+4)+'px;background:#5499ee12;border:2px solid #5499ee;box-sizing:border-box'
+            rect.hidden=false
+            return
+          }
+          const emptyTarget=[...nestedRows()].reverse().find(row=>{
+            if(movingIds.has(row.id)||sourceIds.some(id=>isDescendant(id,row.id)))return false
+            const group=row.el.querySelector<HTMLElement>(
+              ':scope > .bn-block-group, :scope > .bn-toggle-wrapper .bn-block-group'
+            )
+            if(group?.getClientRects().length)return false
+            const own=ownRect(row)
+            return own.height>0&&contains({
+              left:own.left,right:own.right,
+              top:own.top+Math.max(14,own.height*.55),
+              bottom:own.bottom+28
+            },x,y)
+          })
+          if(emptyTarget){
+            const b=ownRect(emptyTarget)
+            drag.targetId=emptyTarget.id
+            drag.placement='first-child'
+            rect.style.cssText='left:'+(b.left-4)+'px;top:'+(b.top-2)+'px;width:'+(b.right-b.left+8)+'px;height:'+(b.bottom-b.top+4)+'px;background:#5499ee12;border:2px solid #5499ee;box-sizing:border-box'
+            rect.hidden=false
+            return
+          }
           const sameLevelContent=nested.find(row=>contains(ownRect(row),x,y))
           if(sameLevelContent){
             const b=ownRect(sameLevelContent)
@@ -230,10 +282,12 @@ export function BlockSelection({editor}:{editor:BlockNoteEditor}){
             line=drag.placement==='before'?b.top:b.bottom
           }else{
             const target=[...nestedRows()].reverse().find(row=>{
-              if(row.id===sourceId||isDescendant(sourceId,row.id))return false
+              if(movingIds.has(row.id)||sourceIds.some(id=>isDescendant(id,row.id)))return false
               const full=fullRect(row)
               const own=ownRect(row)
-              const group=[...row.el.children].find(el=>el instanceof HTMLElement&&el.classList.contains('bn-block-group')) as HTMLElement|undefined
+              const group=row.el.querySelector<HTMLElement>(
+                ':scope > .bn-block-group, :scope > .bn-toggle-wrapper .bn-block-group'
+              )
               const groupRect=group?.getBoundingClientRect()
               const interior=groupRect?{
                 left:groupRect.left,right:groupRect.right,top:groupRect.top,bottom:groupRect.bottom
@@ -251,8 +305,8 @@ export function BlockSelection({editor}:{editor:BlockNoteEditor}){
             const parentRow=parent&&nestedRows().find(row=>row.id===parent.id)
             const outsideParent=parentRow&&!contains(fullRect(parentRow),x,y)
             const slot=outsideParent
-              ?setLevelDrop(editor.getParentBlock(parent!.id)?.id,y)
-              :setLevelDrop(parent?.id,y,sourceId)
+              ?setLevelDrop(editor.getParentBlock(parent!.id)?.id,y,movingIds)
+              :setLevelDrop(parent?.id,y,movingIds)
             drag.targetId=slot.targetId
             drag.placement=slot.placement
             line=slot.line
@@ -290,8 +344,8 @@ export function BlockSelection({editor}:{editor:BlockNoteEditor}){
       const el=e.target
       const handle=el.closest('.bn-side-menu-button')?.querySelector('[data-test="dragHandle"]')
       const handleId=handle?.getAttribute('data-side-menu-block-id')||undefined
-      const handleDrag=!!handleId && !!el.closest('.desktop')
-      const pickedDrag=!!el.closest('.picked-grip')&&selected().length===1
+      const handleDrag=!!handleId
+      const pickedDrag=!!el.closest('.picked-grip')&&!!selected().length
       const moving=handleDrag || pickedDrag || (!!el.closest('.picked-grip')&&!!selected().length)
       if(bar.current?.contains(el)&&!moving)return
       stop()
@@ -314,7 +368,8 @@ export function BlockSelection({editor}:{editor:BlockNoteEditor}){
       window.getSelection()?.removeAllRanges()
       x=e.clientX
       y=e.clientY
-      drag={x,y:y+scroller.scrollTop,moving,target:-1,sourceId:handleDrag?handleId:pickedDrag?selected()[0]:undefined}
+      const sourceIds=handleDrag?[handleId!]:pickedDrag?selected():undefined
+      drag={x,y:y+scroller.scrollTop,moving,target:-1,sourceId:sourceIds?.length===1?sourceIds[0]:undefined,sourceIds}
     }
     function pointer(e:PointerEvent){
       if(!drag)return
@@ -323,7 +378,7 @@ export function BlockSelection({editor}:{editor:BlockNoteEditor}){
       if(!frame)frame=requestAnimationFrame(tick)
     }
     function nativeDrag(e:DragEvent){
-      if(!(e.target instanceof Element)||!e.target.closest('.desktop'))return
+      if(!(e.target instanceof Element))return
       const handle=e.target.closest('.bn-side-menu-button')?.querySelector('[data-test="dragHandle"]')
       if(handle){
         e.preventDefault()
@@ -342,8 +397,10 @@ export function BlockSelection({editor}:{editor:BlockNoteEditor}){
       }
       const current=drag
       stop()
-      if(current.sourceId){
-        if(current.targetId&&current.placement)moveNested(current.sourceId,current.targetId,current.placement)
+      if(current.sourceIds?.length){
+        if(current.targetId&&current.placement)moveNested(current.sourceIds,current.targetId,current.placement)
+      }else if(current.sourceId){
+        if(current.targetId&&current.placement)moveNested([current.sourceId],current.targetId,current.placement)
       }else if(current.target>=0)move(current.target)
     }
     function keydown(e:KeyboardEvent){
