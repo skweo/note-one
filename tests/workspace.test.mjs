@@ -113,3 +113,16 @@ test('selected grid arrangement can include an explicitly selected decorative no
   const result=arrangeGrid({nodes:[emoji,text],edges:[]},new Set([emoji.id,text.id]),12)
   assert.deepEqual(result.nodes.map(node=>node.position),[{x:96,y:96},{x:184,y:96}])
 })
+
+test('group container metadata survives board round trips',()=>{
+  const group=card('临时笔记组',0,0,300,200)
+  group.data={...group.data,group:true,collapsed:true}
+  group.zIndex=-1
+  const child=card('草稿',24,58,120,50)
+  child.data={...child.data,groupId:group.id}
+  const board=readBoard({nodes:[group,child],edges:[]},new Map())
+  assert.equal(board.nodes[0].data.group,true)
+  assert.equal(board.nodes[0].data.collapsed,true)
+  assert.equal(board.nodes[1].data.groupId,group.id)
+  assert.equal(board.nodes[0].zIndex,-1)
+})

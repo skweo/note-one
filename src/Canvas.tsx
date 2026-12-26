@@ -3,7 +3,7 @@ import { ReactFlow, ReactFlowProvider, Background, BackgroundVariant, Handle, No
 import {Circuit} from './Circuit'
 import {passages} from './knowledge'
 import {titleOf} from './base/model'
-import {Network,GitFork,CircuitBoard,RotateCw,FileText, ImagePlus, Maximize, Minus, Plus, Scan, SquarePen, Trash2, Workflow, ExternalLink, CircleHelp, X, MousePointer2, Move, AlignLeft, AlignCenterVertical, AlignCenterHorizontal, Grid3X3, LayoutGrid, Smile, UserRound, FolderKanban, Tag, Copy, Power, Rotate3D, Palette, Type, Bold, ArrowRight, Waypoints } from 'lucide-react'
+import {Network,GitFork,CircuitBoard,RotateCw,FileText, ImagePlus, Maximize, Minus, Plus, Scan, SquarePen, Trash2, Workflow, ExternalLink, CircleHelp, X, MousePointer2, Move, AlignLeft, AlignCenterVertical, AlignCenterHorizontal, Grid3X3, LayoutGrid, Layers2, Smile, UserRound, FolderKanban, Tag, Copy, Power, Rotate3D, Palette, Type, Bold, ArrowRight, Waypoints, Ungroup } from 'lucide-react'
 import '@xyflow/react/dist/style.css'
 import { addBranch,arrangeGrid,layoutTopics,linkGraph,components,card,normaliseEmojiCards, serialise, type Board, type Graph, type Card, type GridStyle } from './graph'
 import { extractText, type Note } from './storage'
@@ -53,16 +53,16 @@ function CardView({id,data,selected,width,height}:NodeProps<Card>){
   const shape=data.shape
   const shapeContent=shape==='emoji'?<span className="emoji-node">{data.emoji||'😀'}</span>:null
   const visibleShape=shape==='emoji'?shape:undefined
-  return <div className={'card'+(selected?' chosen':'')+(data.topic?' topic'+(data.parent?'':' central'):'')+(data.part?' electric part-'+data.part:'')+(data.vertex?' vertex':'')+(data.entityType?' entity-'+data.entityType:'')+(visibleShape?' shape-'+visibleShape:'')+(data.active?' active':'')+(powered.has(id)?' powered':'')+(faulty?' fault':'')} style={style} onDoubleClick={e=>{
+  return <div className={'card'+(selected?' chosen':'')+(data.group?' group-card':'')+(data.topic?' topic'+(data.parent?'':' central'):'')+(data.part?' electric part-'+data.part:'')+(data.vertex?' vertex':'')+(data.entityType?' entity-'+data.entityType:'')+(visibleShape?' shape-'+visibleShape:'')+(data.active?' active':'')+(powered.has(id)?' powered':'')+(faulty?' fault':'')} style={style} onDoubleClick={e=>{
     e.stopPropagation()
     if(linked)open(linked)
     else if(!data.image)edit(id)
   }}>
-    <NodeResizer minWidth={148} minHeight={62} color="#87d4bd" isVisible={!!selected&&!active&&!data.part&&!data.topic&&data.shape!=='emoji'} handleStyle={{width:8,height:8,borderRadius:3}}/>
-    {handles.map(p=><Handle key={p} position={p} type="source" id={p} title="拖到另一张卡片的连接点"/>)}
+    <NodeResizer minWidth={148} minHeight={62} color="#87d4bd" isVisible={!!selected&&!active&&!data.part&&!data.topic&&!data.group&&data.shape!=='emoji'} handleStyle={{width:8,height:8,borderRadius:3}}/>
+    {!data.group&&handles.map(p=><Handle key={p} position={p} type="source" id={p} title="拖到另一张卡片的连接点"/>)}
     {data.part&&<div className="component-body" style={{transform:`rotate(${data.rotation||0}deg) scale(${data.flipX?-1:1},${data.flipY?-1:1})`}}><Circuit part={data.part} vertical={data.vertical} active={data.active}/>{poweredOn&&data.part==='LED'&&<span className="led-glow"/>}{poweredOn&&data.part==='二极管'&&<span className="diode-glow"/>}</div>}
-    {shapeContent}
-    {shape==='emoji'?null:data.image?<img src={data.image} alt={data.text} draggable={false}/>:linked?
+    {data.group?(active?<textarea className="nodrag nowheel group-title-editor" aria-label="组合标题" autoFocus value={data.text} onBlur={()=>edit(null)} onChange={e=>change(id,e.target.value)} onKeyDown={e=>{e.stopPropagation();if(e.key==='Escape'||(e.key==='Enter'&&!e.shiftKey))e.currentTarget.blur()}}/>:<div className="group-content"><span>组合容器</span><b>{data.text||'临时笔记组'}</b><small>{data.collapsed?'已折叠':'拖动外框可移动内部卡片'}</small></div>):shapeContent}
+    {data.group||shape==='emoji'?null:data.image?<img src={data.image} alt={data.text} draggable={false}/>:linked?
       <div className="citation">
         <button className="nodrag" title="打开原笔记" onClick={()=>open(linked)}><ExternalLink size={15}/></button>
         <b><FileText size={15}/>{linked.title||'无标题笔记'}</b>
@@ -164,13 +164,43 @@ function Workspace({jump,theme,initial,save,notes,open,actions}:Props){
     store(g)
   }
   function remove(){
+    const removedIds=new Set(live.current.nodes.filter(n=>n.selected).map(n=>n.id))
     const nodes=live.current.nodes.filter(n=>!n.selected)
     const ids=new Set(nodes.map(n=>n.id))
     const edges=live.current.edges.filter(e=>!e.selected&&ids.has(e.source)&&ids.has(e.target))
     if(nodes.length===live.current.nodes.length&&edges.length===live.current.edges.length)return
     edit(null)
-    commit({nodes:nodes.map(n=>n.data.parent&&!edges.some(e=>e.source===n.data.parent&&e.target===n.id)?
-      {...n,data:{...n.data,parent:undefined}}:n),edges})
+    commit({nodes:nodes.map(n=>{
+      const data=n.data.parent&&!edges.some(e=>e.source===n.data.parent&&e.target===n.id)?{...n.data,parent:undefined}:n.data
+      return data.groupId&&removedIds.has(data.groupId)?{...n,hidden:false,data:{...data,groupId:undefined}}:{...n,data}
+    }),edges})
+  }
+  function combineSelected(){
+    const g=live.current
+    const selectedNodes=g.nodes.filter(node=>node.selected&&!node.data.group)
+    if(selectedNodes.length<2)return
+    const padding=24,header=34
+    const left=Math.min(...selectedNodes.map(node=>node.position.x))
+    const top=Math.min(...selectedNodes.map(node=>node.position.y))
+    const right=Math.max(...selectedNodes.map(node=>node.position.x+(node.width||0)))
+    const bottom=Math.max(...selectedNodes.map(node=>node.position.y+(node.height||0)))
+    const group=card('临时笔记组',left-padding,top-padding-header,right-left+padding*2,bottom-top+padding*2+header)
+    group.selected=true
+    group.zIndex=-1
+    group.data={...group.data,group:true,fontSize:14,color:'var(--accent)'}
+    const ids=new Set(selectedNodes.map(node=>node.id))
+    commit({...g,nodes:[group,...g.nodes.map(node=>ids.has(node.id)?{...node,selected:false,data:{...node.data,groupId:group.id}}:node)]})
+  }
+  function toggleGroup(id:string){
+    const group=live.current.nodes.find(node=>node.id===id)
+    if(!group?.data.group)return
+    const collapsed=!group.data.collapsed
+    commit({...live.current,nodes:live.current.nodes.map(node=>node.id===id?{...node,data:{...node.data,collapsed}}:node.data.groupId===id?{...node,hidden:collapsed}:node)})
+  }
+  function ungroup(id:string){
+    const group=live.current.nodes.find(node=>node.id===id)
+    if(!group?.data.group)return
+    commit({...live.current,nodes:live.current.nodes.filter(node=>node.id!==id).map(node=>node.data.groupId===id?{...node,hidden:false,data:{...node.data,groupId:undefined}}:node)})
   }
   useLayoutEffect(()=>{
     active.current=true
@@ -198,7 +228,7 @@ function Workspace({jump,theme,initial,save,notes,open,actions}:Props){
     const r=wrap.current!.getBoundingClientRect()
     const p=flow.screenToFlowPosition(point||{x:r.left+r.width/2,y:r.top+r.height/2})
     n.position={x:p.x-n.width!/2,y:p.y-n.height!/2}
-    if(!point)while(live.current.nodes.some(other=>n.position.x<other.position.x+other.width!+16&&n.position.x+n.width!+16>other.position.x&&n.position.y<other.position.y+other.height!+30&&n.position.y+n.height!+30>other.position.y)){
+    if(!point)while(live.current.nodes.some(other=>!other.data.group&&n.position.x<other.position.x+other.width!+16&&n.position.x+n.width!+16>other.position.x&&n.position.y<other.position.y+other.height!+30&&n.position.y+n.height!+30>other.position.y)){
       n.position.y+=n.height!+36
     }
     n.selected=true
@@ -346,6 +376,8 @@ function Workspace({jump,theme,initial,save,notes,open,actions}:Props){
     fitNext()
   }
   const selected=graph.nodes.some(n=>n.selected)||graph.edges.some(e=>e.selected)
+  const selectedCards=graph.nodes.filter(node=>node.selected)
+  const canCombine=selectedCards.length>=2&&selectedCards.every(node=>!node.data.group)
   const gridSize=graph.gridSize||24
   const gridStyle:GridStyle=graph.gridStyle??(graph.background==='blank'?'blank':'dots')
   return <div className="workspace" ref={wrap}>
@@ -367,7 +399,17 @@ function Workspace({jump,theme,initial,save,notes,open,actions}:Props){
         onMoveEnd={(_,v)=>{view.current=v;store(live.current)}}
         onNodesChange={changes=>{
           const g=live.current
-          const next={...g,nodes:applyNodeChanges(changes,g.nodes)}
+          const groupMoves=changes.flatMap(change=>{
+            if(change.type!=='position'||!change.position)return []
+            const node=g.nodes.find(item=>item.id===change.id)
+            if(!node?.data.group)return []
+            return [{id:change.id,dx:change.position.x-node.position.x,dy:change.position.y-node.position.y}]
+          })
+          let nextNodes=applyNodeChanges(changes,g.nodes)
+          for(const move of groupMoves){
+            nextNodes=nextNodes.map(node=>node.data.groupId===move.id?{...node,position:{x:node.position.x+move.dx,y:node.position.y+move.dy}}:node)
+          }
+          const next={...g,nodes:nextNodes}
           const moving=changes.some(c=>c.type==='position'&&c.dragging||c.type==='dimensions'&&c.resizing)
           const finished=changes.some(c=>c.type==='position'&&c.dragging===false||c.type==='dimensions'&&c.resizing===false)
           if(moving&&!beforeMove.current)beforeMove.current=g
@@ -406,6 +448,7 @@ function Workspace({jump,theme,initial,save,notes,open,actions}:Props){
       </div>
       <button title={`网格样式：${gridStyle==='dots'?'点阵':gridStyle==='lines'?'线格':'空白'}，点击切换`} onClick={()=>setGridStyle(gridStyle==='dots'?'lines':gridStyle==='lines'?'blank':'dots')}><span className={'background-dot '+(gridStyle==='lines'?'lines':'')}/></button>
       <button title="网格整理卡片" onClick={arrange}><LayoutGrid/></button>
+      {canCombine&&<button title="组合选中卡片" onClick={combineSelected}><Layers2/></button>}
       {selected&&<><i/><button title="左对齐" onClick={()=>align('left')}><AlignLeft/></button><button title="水平居中" onClick={()=>align('hcenter')}><AlignCenterHorizontal/></button><button title="垂直居中" onClick={()=>align('vcenter')}><AlignCenterVertical/></button></>}
     </div>
     {panel==='graph'&&<div className="diagram-box">
@@ -476,7 +519,13 @@ function Workspace({jump,theme,initial,save,notes,open,actions}:Props){
     </div>}
     {menu&&<div className="canvas-context" style={{left:Math.max(8,Math.min(menu.x,window.innerWidth-270)),top:Math.max(8,Math.min(menu.y,window.innerHeight-420))}} onPointerDown={e=>e.stopPropagation()}>
       {menu.kind==='node'&&(()=>{const n=live.current.nodes.find(item=>item.id===menu.id);if(!n)return null;return <>
-        <div className="context-title">{n.data.part||n.data.entityType||(n.data.shape==='emoji'?'Emoji':n.data.shape)||'卡片'}</div>
+        <div className="context-title">{n.data.group?'组合容器':n.data.part||n.data.entityType||(n.data.shape==='emoji'?'Emoji':n.data.shape)||'卡片'}</div>
+        {n.data.group?<>
+          <button onClick={()=>{edit(n.id);closeMenu()}}><SquarePen/>编辑组合标题</button>
+          <button onClick={()=>{toggleGroup(n.id);closeMenu()}}>{n.data.collapsed?'展开组合':'折叠组合'}</button>
+          <button onClick={()=>{ungroup(n.id);closeMenu()}}><Ungroup/>取消组合</button>
+          <button className="danger" onClick={()=>{ungroup(n.id);closeMenu()}}><Trash2/>删除容器并保留内容</button>
+        </>:<>
         <button onClick={()=>{edit(n.id);closeMenu()}}><SquarePen/>编辑文字</button>
         <div className="context-row"><Rotate3D/><span>旋转</span><button onClick={()=>rotateNode(n.id,90)}>90°</button><button onClick={()=>rotateNode(n.id,180)}>180°</button></div>
         <div className="context-row"><span>翻转</span><button onClick={()=>flipNode(n.id,'x')}>水平</button><button onClick={()=>flipNode(n.id,'y')}>垂直</button></div>
@@ -489,6 +538,7 @@ function Workspace({jump,theme,initial,save,notes,open,actions}:Props){
         {n.data.part==='开关'&&<><div className="context-status"><Power size={15}/>{n.data.active?'开关已闭合':'开关已断开'}</div><button onClick={()=>updateNode(n.id,{active:!n.data.active})}><Power/>{n.data.active?'切换为断开':'切换为闭合'}</button></>}
         <button onClick={()=>{const copy={...n,id:crypto.randomUUID(),position:{x:n.position.x+32,y:n.position.y+32},selected:true};commit({...live.current,nodes:[...live.current.nodes.map(item=>({...item,selected:false})),copy]});closeMenu()}}><Copy/>复制</button>
         <button className="danger" onClick={()=>{commit({...live.current,nodes:live.current.nodes.filter(item=>item.id!==n.id),edges:live.current.edges.filter(edge=>edge.source!==n.id&&edge.target!==n.id)});closeMenu()}}><Trash2/>删除</button>
+        </>}
       </>})()}
       {menu.kind==='edge'&&(()=>{const e=live.current.edges.find(item=>item.id===menu.id);if(!e)return null;return <>
         <div className="context-title">连线</div>

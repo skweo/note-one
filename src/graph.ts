@@ -4,7 +4,7 @@ export const components=['电阻','电容','电感','二极管','LED','开关','
 export type ComponentName=typeof components[number]
 export type EntityType='person'|'project'|'note'|'custom'
 export type ShapeType='emoji'
-export type Card=Node<{text:string,image?:string,noteId?:string,topic?:boolean,parent?:string,part?:ComponentName,vertical?:boolean,vertex?:boolean,rotation?:number,flipX?:boolean,flipY?:boolean,color?:string,fontColor?:string,fontSize?:number,bold?:boolean,entityType?:EntityType,shape?:ShapeType,emoji?:string,points?:string,active?:boolean,strokeWidth?:number,strokeOpacity?:number},'card'>
+export type Card=Node<{text:string,image?:string,noteId?:string,topic?:boolean,parent?:string,part?:ComponentName,vertical?:boolean,vertex?:boolean,rotation?:number,flipX?:boolean,flipY?:boolean,color?:string,fontColor?:string,fontSize?:number,bold?:boolean,entityType?:EntityType,shape?:ShapeType,emoji?:string,points?:string,active?:boolean,strokeWidth?:number,strokeOpacity?:number,group?:boolean,groupId?:string,collapsed?:boolean},'card'>
 export type GridStyle='dots'|'lines'|'blank'
 export type Graph={nodes:Card[],edges:Edge[],background?:'dots'|'blank',gridSize?:number,gridStyle?:GridStyle,snapToGrid?:boolean,mode?:'pan'|'select'}
 export type Board=Graph & {viewport?:Viewport}
@@ -16,7 +16,7 @@ export function card(text:string,x:number,y:number,width=248,height=110):Card{
 export function serialise(board:Graph):Graph{
   const {nodes,edges}=board
   return {
-    nodes:nodes.map(({id,position,width,height,data})=>({id,type:'card',position,width,height,data})),
+    nodes:nodes.map(({id,position,width,height,data,hidden,zIndex})=>({id,type:'card',position,width,height,data,hidden,zIndex})),
     edges:edges.map(({id,source,target,sourceHandle,targetHandle,type,label,style,markerEnd,data})=>({
       id,source,target,sourceHandle,targetHandle,type:type==='smoothstep'||type==='step'?type:undefined,
       label:typeof label==='string'?label:undefined,style,markerEnd,data
