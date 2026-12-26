@@ -150,7 +150,7 @@ function Sheet({note,patch,api,focusTitle,theme,pages,go,jump,create}:{pages:Pag
       <FormattingToolbarController formattingToolbar={SelectionToolbar}/>
     </BlockNoteView>
     <Wiki editor={editor} pages={pages} open={p=>go(p.note)} create={create}/>
-    <BlockSelection editor={editor}/>
+    <BlockSelection editor={editor} expand={expand}/>
   </article>
 }
 

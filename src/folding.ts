@@ -1,10 +1,15 @@
 import type { BlockNoteEditor } from '@blocknote/core'
-import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state'
+import { Plugin, PluginKey, TextSelection, type EditorState } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import type { Node } from '@tiptap/pm/model'
 import { useCallback, useLayoutEffect, useRef } from 'react'
 
-const key=new PluginKey<DecorationSet>('outlineFold')
+type FoldState={marks:DecorationSet,sections:Map<string,string[]>}
+const key=new PluginKey<FoldState>('outlineFold')
+
+export function foldedSections(state:EditorState){
+  return key.getState(state)?.sections??new Map<string,string[]>()
+}
 
 export function useFolding(editor:BlockNoteEditor,initial:string[],save:(ids:string[])=>void){
   const closed=useRef(new Set(initial))
@@ -13,8 +18,10 @@ export function useFolding(editor:BlockNoteEditor,initial:string[],save:(ids:str
   useLayoutEffect(()=>{
     function decorations(doc:Node){
       const marks:Decoration[]=[]
+      const sections=new Map<string,string[]>()
       function group(parent:Node,base:number){
         let hiddenUntil=Infinity
+        let section:string[]=[]
         parent.forEach((block,offset)=>{
           const pos=base+offset
           const first=block.firstChild
@@ -23,6 +30,7 @@ export function useFolding(editor:BlockNoteEditor,initial:string[],save:(ids:str
           const level=heading?Number(first.attrs.level):Infinity
           if(heading&&level<=hiddenUntil)hiddenUntil=Infinity
           if(hiddenUntil!==Infinity){
+            section.push(block.attrs.id)
             marks.push(Decoration.node(pos,pos+block.nodeSize,{class:'fold-hidden'}))
             return
           }
@@ -51,7 +59,11 @@ export function useFolding(editor:BlockNoteEditor,initial:string[],save:(ids:str
               }
               return button
             },{key:id+':'+collapsed,side:-1,stopEvent:()=>true,ignoreSelection:true}))
-            if(collapsed)hiddenUntil=level
+            if(collapsed){
+              hiddenUntil=level
+              section=[id]
+              sections.set(id,section)
+            }
           }
           if(block.childCount>1){
             const start=pos+1+first.nodeSize
@@ -61,16 +73,16 @@ export function useFolding(editor:BlockNoteEditor,initial:string[],save:(ids:str
         })
       }
       if(doc.firstChild)group(doc.firstChild,1)
-      return DecorationSet.create(doc,marks)
+      return {marks:DecorationSet.create(doc,marks),sections}
     }
-    const plugin=new Plugin<DecorationSet>({
+    const plugin=new Plugin<FoldState>({
       key,
       state:{
         init:(_,state)=>decorations(state.doc),
         apply:(tr,prev)=>tr.docChanged||tr.getMeta(key)?decorations(tr.doc):prev
       },
       props:{
-        decorations:state=>key.getState(state),
+        decorations:state=>key.getState(state)?.marks,
         handleKeyDown(view,event){
           if(event.isComposing||!['Delete','ArrowDown','ArrowRight'].includes(event.key))return false
           const { $from }=view.state.selection

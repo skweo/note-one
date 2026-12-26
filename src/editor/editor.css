@@ -72,6 +72,22 @@ article .bn-block-content[data-content-type=codeBlock]>div>select>option{color:v
 .emoji-panel button:is(:hover,:focus-visible,.selected,[aria-pressed=true]){color:var(--panel-accent);background:var(--panel-chip)}
 .emoji-panel button:hover{scale:1.08}
 .emoji-list:has(button:hover) .selected:not(:hover){background:transparent}
+.color-palette{
+  position:fixed;z-index:1200;width:272px;padding:9px 10px 10px;display:grid;gap:8px;
+  border:1px solid var(--panel-line,#e3ebe6);border-radius:12px;background:var(--panel-bg,#fff);color:var(--panel-fg,#25332c);
+  box-shadow:0 8px 30px #11291c24,0 2px 6px #11291c0a;font:13px/1.35 "Segoe UI","Microsoft YaHei UI",sans-serif
+}
+.dark .color-palette,[data-color-scheme=dark] .color-palette{--panel-bg:#222725;--panel-fg:#e1e9e6;--panel-line:#39453f;--panel-chip:#30483d}
+.color-palette-row{display:grid;gap:4px;min-width:0}
+.color-palette-label{font-size:11px;font-weight:550;color:var(--hint);padding-left:2px}
+.color-palette-grid{display:grid;grid-template-columns:repeat(10,1fr);gap:3px}
+.color-palette .color-swatch{width:21px;height:21px;min-width:0;justify-self:center;display:grid;place-items:center;padding:0;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--fg);font-family:inherit;font-size:13px;font-weight:600;line-height:1;cursor:pointer}
+.color-palette .text-swatch{color:var(--swatch-color,var(--fg))}
+.color-palette .background-swatch{background:var(--swatch-color,transparent);border-color:color-mix(in srgb,var(--line) 72%,transparent)}
+.color-palette .color-swatch.is-default{background:linear-gradient(135deg,transparent 46%,#e06b62 47%,#e06b62 53%,transparent 54%);border-color:var(--line)}
+.color-palette .color-swatch:is(:hover,:focus-visible,[aria-pressed=true]){background-color:var(--chip);border-color:color-mix(in srgb,var(--accent) 38%,var(--line));outline:none}
+.color-palette .background-swatch[aria-pressed=true]{box-shadow:0 0 0 2px var(--panel-bg,#fff),0 0 0 4px var(--accent)}
+.color-palette-anchor{display:inline-flex}
 article .bn-editor :is(code,[data-style-type=code]):not(pre *){background:color-mix(in srgb,var(--hint) 12%,transparent);color:#bc4548;padding:.14em .35em;border-radius:4px;font: .9em/1.6 Consolas,monospace;box-decoration-break:clone}
 .dark article .bn-editor :is(code,[data-style-type=code]):not(pre *){color:#ff938b}
 .bn-mantine .bn-suggestion-menu{max-width:330px;padding:4px;border-radius:10px}
@@ -85,8 +101,11 @@ article .bn-editor :is(code,[data-style-type=code]):not(pre *){background:color-
 .formula-modes{display:flex;gap:4px;background:var(--surface);padding:4px;margin:12px 0;border-radius:10px}
 .app .formula-modes button{justify-content:center;color:var(--hint);height:34px}
 .app .formula-modes button[aria-pressed=true]{background:var(--chip);color:var(--accent);font-weight:600}
-article .bn-editor .block-picked{background:rgba(74,151,255,.19);border-radius:4px}
-.pick-box{pointer-events:none;position:fixed;z-index:1000;background:#4597ef20;border:1px solid #4996eb99;border-radius:2px}
+article .bn-editor .block-picked{background:color-mix(in srgb,var(--accent) 17%,transparent);border-radius:4px}
+.pick-box{pointer-events:none;position:fixed;z-index:1000;background:color-mix(in srgb,var(--accent) 12%,transparent);border:1px solid color-mix(in srgb,var(--accent) 68%,transparent);border-radius:4px}
+.pick-box.drop-line{height:2px;border:0;background:var(--accent)}
+.drop-line.drop-inside::before{content:"";position:absolute;left:0;bottom:0;width:8px;height:9px;border-left:2px solid var(--accent);border-bottom:2px solid var(--accent);border-radius:0 0 0 4px}
+.desktop-block-dragging .picked-tools{visibility:hidden}
 .picked-tools:not([hidden]){display:flex;position:fixed;bottom:32px;left:50%;transform:translateX(-50%);align-items:center;gap:3px;border:1px solid var(--line);border-radius:12px;padding:5px;background:var(--bg);box-shadow:0 5px 25px #0002;z-index:1050;white-space:nowrap}
 .picked-tools button{border:0;display:flex;align-items:center;gap:6px;color:var(--fg);background:none;font-size:13px;cursor:pointer;padding:9px;border-radius:7px}
 .picked-tools button:hover{background:var(--surface);color:var(--accent);translate:0 -1px}

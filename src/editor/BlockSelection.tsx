@@ -5,7 +5,8 @@ import {Fragment,type Node as PMNode} from '@tiptap/pm/model'
 import {closeHistory} from '@tiptap/pm/history'
 import {Plugin,PluginKey,Selection} from '@tiptap/pm/state'
 import {Decoration,DecorationSet} from '@tiptap/pm/view'
-import {orderBlockIds,resolveBlockDrop,type DropRect,type DropRow} from './drop'
+import {edgeSpeed,orderBlockIds,resolveBlockDrop,type DropPreview,type DropRow} from './drop'
+import {foldedSections} from '../folding'
 
 const key=new PluginKey<string[]>('blockMarquee')
 type Command='up'|'down'|'delete'|'copy'|'duplicate'|'cancel'
@@ -13,7 +14,7 @@ function cloneBlock(block:Block):Block{
   return {...block,id:crypto.randomUUID(),children:block.children.map(cloneBlock)}
 }
 
-export function BlockSelection({editor}:{editor:BlockNoteEditor}){
+export function BlockSelection({editor,expand}:{editor:BlockNoteEditor,expand:(id:string)=>void}){
   const [count,setCount]=useState(0)
   const [notice,tell]=useState('')
   const bar=useRef<HTMLDivElement>(null)
@@ -29,8 +30,11 @@ export function BlockSelection({editor}:{editor:BlockNoteEditor}){
         const ids=new Set(key.getState(state))
         if(!ids.size)return null
         const marks:Decoration[]=[]
-        state.doc.firstChild?.forEach((node,pos)=>{
-          if(ids.has(node.attrs.id))marks.push(Decoration.node(pos+1,pos+1+node.nodeSize,{class:'block-picked'}))
+        state.doc.descendants((node,pos)=>{
+          if(node.type.name==='blockContainer'&&ids.has(node.attrs.id)){
+            marks.push(Decoration.node(pos,pos+node.nodeSize,{class:'block-picked'}))
+            return false
+          }
         })
         return DecorationSet.create(state.doc,marks)
       }},
@@ -63,34 +67,23 @@ export function BlockSelection({editor}:{editor:BlockNoteEditor}){
       })
       return visible
     }
-    function nestedRows(){
-      return [...view.dom.querySelectorAll<HTMLElement>('[data-node-type="blockContainer"][data-id]')]
-        .filter(el=>el.getClientRects().length&&!el.closest('.fold-hidden'))
-        .map(el=>({el,id:el.getAttribute('data-id')!}))
-    }
-    type Row={el:HTMLElement,id:string}
-    function ownElement(row:Row){
-      return row.el.querySelector<HTMLElement>(
-        ':scope > .bn-block-content, :scope > .bn-toggle-wrapper .bn-block-content'
-      )
-    }
-    function ownRect(row:{el:HTMLElement,id:string}){
-      const content=ownElement(row)
-      return (content||row.el).getBoundingClientRect()
-    }
-    function fullRect(row:Row){
-      const own=ownRect(row)
-      const group=row.el.querySelector<HTMLElement>(
-        ':scope > .bn-block-group, :scope > .bn-toggle-wrapper .bn-block-group'
-      )
-      const child=group?.getBoundingClientRect()
-      if(!child)return row.el.getBoundingClientRect()
-      return {
-        left:Math.min(own.left,child.left),
-        right:Math.max(own.right,child.right),
-        top:Math.min(own.top,child.top),
-        bottom:Math.max(own.bottom,child.bottom),
+    function dropRows(){
+      const result:DropRow[]=[]
+      for(const el of view.dom.querySelectorAll<HTMLElement>('.bn-block[data-id]')){
+        // The container already surrounds its visible descendants. A hidden
+        // toggle group has an all-zero DOMRect and must never extend it.
+        const full=el.getBoundingClientRect()
+        if(!full.width||!full.height||el.closest('.fold-hidden'))continue
+        const content=el.querySelector<HTMLElement>(':scope > .bn-block-content, :scope > .bn-toggle-wrapper .bn-block-content')
+        const toggle=el.querySelector<HTMLElement>(':scope > .bn-toggle-wrapper > .bn-toggle-button')
+        result.push({
+          id:el.dataset.id!,
+          parentId:el.parentElement?.closest<HTMLElement>('.bn-block[data-id]')?.dataset.id,
+          full,own:content?.getBoundingClientRect()??full,
+          toggle:toggle?.getBoundingClientRect()
+        })
       }
+      return result
     }
     function isDescendant(ancestorId:string,candidateId:string){
       let parent=editor.getParentBlock(candidateId)
@@ -101,7 +94,9 @@ export function BlockSelection({editor}:{editor:BlockNoteEditor}){
       return false
     }
     function moveNested(sourceIds:string[],targetId:string,placement:'before'|'after'|'first-child'|'last-child'){
-      const ids=orderedIds(sourceIds)
+      const sections=foldedSections(view.state)
+      const ids=orderedIds(sourceIds.flatMap(id=>sections.get(id)??[id]))
+      if(placement==='after')targetId=sections.get(targetId)?.at(-1)??targetId
       const roots=ids.filter(id=>!ids.some(other=>other!==id&&isDescendant(other,id)))
       if(!roots.length||roots.includes(targetId)||roots.some(id=>isDescendant(id,targetId)))return
       const sources=roots.map(id=>editor.getBlock(id)).filter((block):block is Block=>!!block)
@@ -111,6 +106,15 @@ export function BlockSelection({editor}:{editor:BlockNoteEditor}){
         editor.removeBlocks(roots)
         editor.insertBlocks(sources,targetId,placement)
       })
+      // A moved heading can absorb previously visible siblings until the next heading.
+      for(const [id,section] of foldedSections(view.state)){
+        const previous=new Set(sections.get(id))
+        if(section.some(block=>!previous.has(block)))expand(id)
+      }
+      if(placement==='first-child'){
+        const parent=view.dom.querySelector('.bn-block[data-id="'+CSS.escape(targetId)+'"]')
+        parent?.querySelector<HTMLElement>(':scope > .bn-toggle-wrapper > .bn-toggle-button[aria-expanded=false]')?.click()
+      }
       editor.setTextCursorPosition(roots[0],'start')
     }
     function move(target:number){
@@ -178,71 +182,43 @@ export function BlockSelection({editor}:{editor:BlockNoteEditor}){
       e.clipboardData.setData('text/html',editor.blocksToFullHTML(items))
       if(e.type==='cut')action.current('delete')
     }
-    let drag:{x:number,y:number,moving:boolean,target:number,sourceId?:string,sourceIds?:string[],targetId?:string,placement?:'before'|'after'|'first-child'|'last-child'}|undefined
-    let x=0,y=0,frame=0
-    let desktopDragging=false
+    let drag:{x:number,y:number,sourceIds?:string[],drop?:DropPreview}|undefined
+    let x=0,y=0,frame=0,lastTime=0,remainder=0
     function stop(){
       drag=undefined
-      if(desktopDragging){
-        desktopDragging=false
-        document.body.classList.remove('desktop-block-dragging')
-      }
+      document.body.classList.remove('desktop-block-dragging')
       rect.hidden=true
+      rect.classList.remove('drop-line','drop-inside')
       cancelAnimationFrame(frame)
-      frame=0
+      frame=lastTime=remainder=0
     }
     function draw(){
       if(!drag)return
       const bounds=scroller.getBoundingClientRect()
-      const start=drag.y-scroller.scrollTop
-      const top=Math.max(bounds.top,Math.min(start,y))
-      const bottom=Math.min(bounds.bottom,Math.max(start,y))
-      const list=rows()
-      const area=view.dom.getBoundingClientRect()
-      if(drag.moving){
-        drag.targetId=undefined
-        drag.placement=undefined
-        let line:number|undefined
-        const sourceId=drag.sourceId
-        const sourceIds=orderedIds(drag.sourceIds??(sourceId?[sourceId]:[]))
-        if(sourceIds.length){
-          const dropRows:DropRow[]=nestedRows().map(row=>{
-            const group=row.el.querySelector<HTMLElement>(
-              ':scope > .bn-block-group, :scope > .bn-toggle-wrapper .bn-block-group'
-            )
-            const groupRect=group?.getBoundingClientRect()
-            return {
-              id:row.id,
-              parentId:editor.getParentBlock(row.id)?.id,
-              own:ownRect(row),
-              full:fullRect(row),
-              group:groupRect&&groupRect.width>0&&groupRect.height>0?groupRect:undefined
-            }
-          })
-          const drop=resolveBlockDrop(dropRows,sourceIds,x,y,area as DropRect)
-          drag.targetId=drop.targetId
-          drag.placement=drop.placement
-          line=drop.line
-          if(drop.targetId&&drop.placement&&line!==undefined){
-            const left=drop.left??area.left
-            const right=drop.right??area.right
-            rect.style.cssText='left:'+left+'px;top:'+line+'px;width:'+Math.max(24,right-left)+'px;height:3px;background:#5499ee;border-radius:3px;box-shadow:0 0 0 1px #5499ee55'
-            rect.hidden=false
-            return
-          }
+      if(drag.sourceIds){
+        const area=view.dom.getBoundingClientRect()
+        const inside=x>=bounds.left&&x<bounds.left+scroller.clientWidth&&y>=bounds.top&&y<bounds.bottom
+        const drop=inside?resolveBlockDrop(dropRows(),drag.sourceIds,x,y,area,drag.drop):{}
+        const {line}=drop
+        const left=Math.max(bounds.left,area.left,drop.left??area.left)
+        const right=Math.min(bounds.right,area.right,drop.right??area.right)
+        if(line===undefined||line<bounds.top||line>bounds.bottom||right<=left){
+          drag.drop=undefined
           rect.hidden=true
           return
-        }else{
-          const index=list.findIndex(r=>{const b=r.el.getBoundingClientRect();return y<b.top+b.height/2})
-          drag.target=index<0?list.length:index
-          line=list[index]?.el.getBoundingClientRect().top??list.at(-1)?.el.getBoundingClientRect().bottom
         }
-        line??=area.bottom
-        rect.style.cssText='left:'+area.left+'px;top:'+line+'px;width:'+area.width+'px;height:3px;background:#5499ee'
+        drag.drop=drop
+        rect.classList.add('drop-line')
+        rect.classList.toggle('drop-inside',drop.placement==='first-child')
+        const top=Math.max(bounds.top,Math.min(bounds.bottom-2,line-1))
+        rect.style.cssText='left:'+left+'px;top:'+top+'px;width:'+(right-left)+'px'
       }else{
+        const start=drag.y-scroller.scrollTop
+        const top=Math.max(bounds.top,Math.min(start,y))
+        const bottom=Math.min(bounds.bottom,Math.max(start,y))
         const left=Math.min(x,drag.x),right=Math.max(x,drag.x)
         rect.style.cssText='left:'+left+'px;top:'+top+'px;width:'+(right-left)+'px;height:'+Math.max(0,bottom-top)+'px'
-        const hits=list.filter(r=>{
+        const hits=rows().filter(r=>{
           const b=r.el.getBoundingClientRect()
           return b.bottom>Math.min(start,y)&&b.top<Math.max(start,y)&&right>b.left&&left<b.right
         })
@@ -250,15 +226,22 @@ export function BlockSelection({editor}:{editor:BlockNoteEditor}){
       }
       rect.hidden=false
     }
-    function tick(){
+    function tick(time:number){
       frame=0
       if(!drag)return
       const b=scroller.getBoundingClientRect()
-      const delta=Math.max(-20,Math.min(20,y<b.top+32?y-b.top-32:Math.max(0,y-b.bottom+32)))
+      const speed=x>=b.left&&x<b.right&&y>=b.top&&y<b.bottom?edgeSpeed(y,b):0
+      const elapsed=lastTime?Math.min(32,time-lastTime):0
+      lastTime=time
       const before=scroller.scrollTop
-      scroller.scrollTop+=delta
+      const delta=speed*elapsed/1000+remainder
+      scroller.scrollTop+=Math.trunc(delta)
+      remainder=speed?delta-Math.trunc(delta):0
       draw()
-      if(before!==scroller.scrollTop)frame=requestAnimationFrame(tick)
+      if(speed&&(Math.abs(delta)<1||scroller.scrollTop!==before))frame=requestAnimationFrame(tick)
+    }
+    function onScroll(){
+      if(drag&&!frame)frame=requestAnimationFrame(tick)
     }
     function down(e:PointerEvent){
       if(!(e.target instanceof Element))return
@@ -267,7 +250,7 @@ export function BlockSelection({editor}:{editor:BlockNoteEditor}){
       const handleId=handle?.getAttribute('data-side-menu-block-id')||undefined
       const handleDrag=!!handleId
       const pickedDrag=!!el.closest('.picked-grip')&&!!selected().length
-      const moving=handleDrag || pickedDrag || (!!el.closest('.picked-grip')&&!!selected().length)
+      const moving=handleDrag||pickedDrag
       if(bar.current?.contains(el)&&!moving)return
       stop()
       if(handleDrag){
@@ -281,11 +264,10 @@ export function BlockSelection({editor}:{editor:BlockNoteEditor}){
       if(e.clientX>=scroller.getBoundingClientRect().left+scroller.clientLeft+scroller.clientWidth)return
       e.preventDefault()
       e.stopPropagation()
-      if(handleDrag){
-        desktopDragging=true
-        document.body.classList.add('desktop-block-dragging')
-      }
+      if(moving)document.body.classList.add('desktop-block-dragging')
+      const scrollTop=scroller.scrollTop
       view.dom.blur()
+      if(scroller.scrollTop!==scrollTop)scroller.scrollTop=scrollTop
       window.getSelection()?.removeAllRanges()
       x=e.clientX
       y=e.clientY
@@ -293,7 +275,7 @@ export function BlockSelection({editor}:{editor:BlockNoteEditor}){
       const sourceIds=handleDrag
         ?orderedIds(selectedIds.includes(handleId!)?selectedIds:[handleId!])
         :pickedDrag?orderedIds(selectedIds):undefined
-      drag={x,y:y+scroller.scrollTop,moving,target:-1,sourceId:sourceIds?.length===1?sourceIds[0]:undefined,sourceIds}
+      drag={x,y:y+scroller.scrollTop,sourceIds}
     }
     function pointer(e:PointerEvent){
       if(!drag)return
@@ -314,18 +296,10 @@ export function BlockSelection({editor}:{editor:BlockNoteEditor}){
       x=e.clientX
       y=e.clientY
       if(Math.hypot(x-drag.x,y+scroller.scrollTop-drag.y)>3)draw()
-      else {
-        drag.target=-1
-        drag.targetId=undefined
-        drag.placement=undefined
-      }
-      const current=drag
+      else drag.drop=undefined
+      const {sourceIds,drop}=drag
       stop()
-      if(current.sourceIds?.length){
-        if(current.targetId&&current.placement)moveNested(current.sourceIds,current.targetId,current.placement)
-      }else if(current.sourceId){
-        if(current.targetId&&current.placement)moveNested([current.sourceId],current.targetId,current.placement)
-      }else if(current.target>=0)move(current.target)
+      if(sourceIds&&drop?.targetId&&drop.placement)moveNested(sourceIds,drop.targetId,drop.placement)
     }
     function keydown(e:KeyboardEvent){
       if((e.target as Element)?.closest?.('.overlay, .preferences'))return
@@ -354,14 +328,16 @@ export function BlockSelection({editor}:{editor:BlockNoteEditor}){
     }
     const events={pointerdown:down,pointermove:pointer,pointerup:up,pointercancel:stop,dragstart:nativeDrag,keydown,copy,cut:copy}
     for(const [name,fn] of Object.entries(events))window.addEventListener(name,fn as EventListener,true)
+    scroller.addEventListener('scroll',onScroll)
     window.addEventListener('blur',stop)
     return ()=>{
+      scroller.removeEventListener('scroll',onScroll)
       window.removeEventListener('blur',stop)
       stop()
       for(const [name,fn] of Object.entries(events))window.removeEventListener(name,fn as EventListener,true)
       if(!editor._tiptapEditor.isDestroyed)editor._tiptapEditor.unregisterPlugin(key)
     }
-  },[editor])
+  },[editor,expand])
   return <>
     <div hidden ref={box} className="pick-box"/>
     <div hidden={!count} ref={bar} className="picked-tools" role="toolbar" aria-label="批量操作" onMouseDown={e=>e.preventDefault()}>
