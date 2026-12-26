@@ -8,6 +8,7 @@ import '@xyflow/react/dist/style.css'
 import { addBranch,layoutTopics,linkGraph,components,card,normaliseEmojiCards, serialise, type Board, type Graph, type Card } from './graph'
 import { extractText, type Note } from './storage'
 import {MathText} from './math/Math'
+import {poweredCircuitNodes} from './circuitState'
 import './canvas.css'
 
 type Props={
@@ -17,7 +18,7 @@ type Props={
 }
 type Interaction={
   editing:string|null,edit:(id:string|null)=>void,change:(id:string,value:string)=>void,
-  notes:Note[],open:(note:Note)=>void
+  notes:Note[],open:(note:Note)=>void,powered:ReadonlySet<string>
 }
 const Context=createContext<Interaction>(null!)
 const positions=[Position.Left,Position.Right,Position.Top,Position.Bottom]
@@ -39,9 +40,10 @@ function cleanBoard(board:Board):Graph{
 }
 
 function CardView({id,data,selected,width,height}:NodeProps<Card>){
-  const {editing,edit,change,notes,open}=useContext(Context)
+  const {editing,edit,change,notes,open,powered}=useContext(Context)
   const linked=notes.find(n=>n.id===data.noteId)
   const active=editing===id
+  const poweredOn=!!data.part&&(data.part==='开关'?!!data.active:powered.has(id))
   const rotatedVertical=!!data.part&&((data.rotation||0)%180!==0)
   const vertical=!!data.vertical||rotatedVertical
   const handles=data.part==='接地'?[Position.Top]:data.part&&data.part!=='接点'?
@@ -50,14 +52,14 @@ function CardView({id,data,selected,width,height}:NodeProps<Card>){
   const shape=data.shape
   const shapeContent=shape==='emoji'?<span className="emoji-node">{data.emoji||'😀'}</span>:null
   const visibleShape=shape==='emoji'?shape:undefined
-  return <div className={'card'+(selected?' chosen':'')+(data.topic?' topic'+(data.parent?'':' central'):'')+(data.part?' electric':'')+(data.vertex?' vertex':'')+(data.entityType?' entity-'+data.entityType:'')+(visibleShape?' shape-'+visibleShape:'')+(data.active?' active':'')} style={style} onDoubleClick={e=>{
+  return <div className={'card'+(selected?' chosen':'')+(data.topic?' topic'+(data.parent?'':' central'):'')+(data.part?' electric part-'+data.part:'')+(data.vertex?' vertex':'')+(data.entityType?' entity-'+data.entityType:'')+(visibleShape?' shape-'+visibleShape:'')+(data.active?' active':'')+(powered.has(id)?' powered':'')} style={style} onDoubleClick={e=>{
     e.stopPropagation()
     if(linked)open(linked)
     else if(!data.image)edit(id)
   }}>
     <NodeResizer minWidth={148} minHeight={62} color="#87d4bd" isVisible={!!selected&&!active&&!data.part&&!data.topic&&data.shape!=='emoji'} handleStyle={{width:8,height:8,borderRadius:3}}/>
     {handles.map(p=><Handle key={p} position={p} type="source" id={p} title="拖到另一张卡片的连接点"/>)}
-    {data.part&&<div className="component-body" style={{transform:`rotate(${data.rotation||0}deg) scale(${data.flipX?-1:1},${data.flipY?-1:1})`}}><Circuit part={data.part} vertical={data.vertical} active={data.active}/>{data.active&&data.part==='LED'&&<span className="led-glow"/>}</div>}
+    {data.part&&<div className="component-body" style={{transform:`rotate(${data.rotation||0}deg) scale(${data.flipX?-1:1},${data.flipY?-1:1})`}}><Circuit part={data.part} vertical={data.vertical} active={data.active}/>{poweredOn&&data.part==='LED'&&<span className="led-glow"/>}{poweredOn&&data.part==='二极管'&&<span className="diode-glow"/>}</div>}
     {shapeContent}
     {shape==='emoji'?null:data.image?<img src={data.image} alt={data.text} draggable={false}/>:linked?
       <div className="citation">
@@ -236,6 +238,7 @@ function Workspace({jump,theme,initial,save,notes,open,actions}:Props){
   const topic=picked?.data.topic?picked:undefined
   const parent=topic&&graph.nodes.find(n=>n.id===topic.data.parent)
   const wire=graph.edges.find(e=>e.selected)
+  const powered=poweredCircuitNodes(graph)
   function updateNode(id:string, patch:Partial<Card['data']>){
     const g=live.current
     commit({...g,nodes:g.nodes.map(n=>n.id===id?{...n,data:{...n.data,...patch}}:n)})
@@ -332,7 +335,7 @@ function Workspace({jump,theme,initial,save,notes,open,actions}:Props){
   }
   const selected=graph.nodes.some(n=>n.selected)||graph.edges.some(e=>e.selected)
   return <div className="workspace" ref={wrap}>
-    <Context.Provider value={{editing,edit,notes,open,change:(id,text)=>{
+    <Context.Provider value={{editing,edit,notes,open,powered,change:(id,text)=>{
       const g=live.current
       commit({...g,nodes:g.nodes.map(n=>n.id===id?{...n,data:{...n.data,text}}:n)},writing.current===id?null:g)
       writing.current=id
@@ -463,7 +466,7 @@ function Workspace({jump,theme,initial,save,notes,open,actions}:Props){
         <div className="context-row"><Palette/><span>颜色</span>{[['#ffffff00','透明'],['#d7f1e5','薄荷'],['#dbe8ff','雾蓝'],['#ffe3c7','杏色'],['#f3d7e7','淡粉']].map(([c,label])=><button key={c} title={label} aria-label={label+'边框'} className="color-chip" style={{background:c}} onClick={()=>updateNode(n.id,{color:c})}/>)}</div>
         <div className="context-row"><span>文字</span>{[['var(--fg)','默认'],['#82ddbb','薄荷'],['#f5c76b','金色'],['#ff9a9a','珊瑚']].map(([c,label])=><button key={c} title={label} aria-label={label+'文字'} className="color-chip" style={{background:c}} onClick={()=>updateNode(n.id,{fontColor:c})}/>)}</div>
         <button onClick={()=>updateNode(n.id,{bold:!n.data.bold})}><Bold/>加粗</button>
-        {n.data.part==='LED'&&<button onClick={()=>updateNode(n.id,{active:!n.data.active})}><Power/>{n.data.active?'关闭发光':'打开发光'}</button>}
+        {(n.data.part==='LED'||n.data.part==='二极管')&&<div className="context-status"><Power size={15}/>{powered.has(n.id)?'电路已导通':'电路未导通'}</div>}
         {n.data.part==='开关'&&<button onClick={()=>updateNode(n.id,{active:!n.data.active})}><Power/>{n.data.active?'切换为断开':'切换为闭合'}</button>}
         <button onClick={()=>{const copy={...n,id:crypto.randomUUID(),position:{x:n.position.x+32,y:n.position.y+32},selected:true};commit({...live.current,nodes:[...live.current.nodes.map(item=>({...item,selected:false})),copy]});closeMenu()}}><Copy/>复制</button>
         <button className="danger" onClick={()=>{commit({...live.current,nodes:live.current.nodes.filter(item=>item.id!==n.id),edges:live.current.edges.filter(edge=>edge.source!==n.id&&edge.target!==n.id)});closeMenu()}}><Trash2/>删除</button>
