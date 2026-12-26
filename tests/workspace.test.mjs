@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {mergeNote} from '../src/merge.ts'
 import {passages,search,remapLinks,wikiLinkBlock} from '../src/knowledge.ts'
 import {relationIndex} from '../src/base/model.ts'
-import {addBranch,arrangeGrid,layoutTopics,linkGraph,card,normaliseEmojiCards,readBoard} from '../src/graph.ts'
+import {addBranch,arrangeGrid,autoGroupAdjacent,layoutTopics,linkGraph,card,normaliseEmojiCards,readBoard,refreshGroupBounds} from '../src/graph.ts'
 
 const original={id:'a',title:'原文',body:[{type:'paragraph',content:'起点'}],updated:1,folder:'工作',trash:false}
 const edited={...original,body:[{type:'paragraph',content:'保存的文字'}],updated:2}
@@ -125,4 +125,57 @@ test('group container metadata survives board round trips',()=>{
   assert.equal(board.nodes[0].data.collapsed,true)
   assert.equal(board.nodes[1].data.groupId,group.id)
   assert.equal(board.nodes[0].zIndex,-1)
+})
+
+test('vertically adjacent ordinary cards are automatically grouped',()=>{
+  const first=card('A',0,0,180,80)
+  const second=card('B',0,112,180,80)
+  const result=autoGroupAdjacent({nodes:[first,second],edges:[]},24)
+  assert.equal(result.nodes.length,3)
+  const group=result.nodes.find(node=>node.data.group)
+  assert.ok(group)
+  assert.equal(group.data.autoGroup,true)
+  assert.ok(result.nodes.some(node=>node.id===first.id))
+  assert.equal(result.nodes.find(node=>node.id===first.id)?.data.groupId,group.id)
+  assert.equal(result.nodes.find(node=>node.id===second.id)?.data.groupId,group.id)
+})
+
+test('automatic grouping ignores horizontal cards, distant cards, decorative cards, and locked cards',()=>{
+  const horizontalA=card('A',0,0,180,80)
+  const horizontalB=card('B',220,0,180,80)
+  const distantA=card('C',0,0,180,80)
+  const distantB=card('D',0,200,180,80)
+  const emoji=card('😀',0,112,64,64)
+  emoji.data={...emoji.data,shape:'emoji',emoji:'😀'}
+  const part=card('电阻',220,112,120,64)
+  part.data={...part.data,part:'电阻'}
+  const locked=card('锁定',440,112,180,80)
+  locked.data={...locked.data,autoGroupLocked:true}
+  const result=autoGroupAdjacent({nodes:[horizontalA,horizontalB,distantA,distantB,emoji,part,locked],edges:[]},24)
+  assert.equal(result.nodes.filter(node=>node.data.group).length,0)
+})
+
+test('cards already in a group are not grouped again',()=>{
+  const first=card('A',0,0,180,80)
+  const second=card('B',0,112,180,80)
+  first.data={...first.data,groupId:'existing'}
+  second.data={...second.data,groupId:'existing'}
+  const result=autoGroupAdjacent({nodes:[first,second],edges:[]},24)
+  assert.equal(result.nodes.length,2)
+  assert.equal(result.nodes.filter(node=>node.data.group).length,0)
+})
+
+test('group frames follow members after a member is moved',()=>{
+  const group=card('临时笔记组',-24,-58,228,250)
+  group.data={...group.data,group:true}
+  group.zIndex=-1
+  const first=card('A',0,0,180,80)
+  const second=card('B',0,112,180,80)
+  first.data={...first.data,groupId:group.id}
+  second.data={...second.data,groupId:group.id}
+  const moved={...second,position:{x:240,y:112}}
+  const result=refreshGroupBounds({nodes:[group,first,moved],edges:[]},24)
+  const updated=result.nodes.find(node=>node.id===group.id)
+  assert.deepEqual(updated?.position,{x:-24,y:-72})
+  assert.equal(updated?.width,468)
 })

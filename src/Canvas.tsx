@@ -5,7 +5,7 @@ import {passages} from './knowledge'
 import {titleOf} from './base/model'
 import {Network,GitFork,CircuitBoard,RotateCw,FileText, ImagePlus, Maximize, Minus, Plus, Scan, SquarePen, Trash2, Workflow, ExternalLink, CircleHelp, X, MousePointer2, Move, AlignLeft, AlignCenterVertical, AlignCenterHorizontal, Grid3X3, LayoutGrid, Layers2, Smile, UserRound, FolderKanban, Tag, Copy, Power, Rotate3D, Palette, Type, Bold, ArrowRight, Waypoints, Ungroup } from 'lucide-react'
 import '@xyflow/react/dist/style.css'
-import { addBranch,arrangeGrid,layoutTopics,linkGraph,components,card,normaliseEmojiCards, serialise, type Board, type Graph, type Card, type GridStyle } from './graph'
+import { addBranch,arrangeGrid,autoGroupAdjacent,layoutTopics,linkGraph,components,card,normaliseEmojiCards,refreshGroupBounds, serialise, type Board, type Graph, type Card, type GridStyle } from './graph'
 import { extractText, type Note } from './storage'
 import {MathText} from './math/Math'
 import {analyseCircuit, type CircuitAnalysis} from './circuitState'
@@ -36,7 +36,8 @@ function cleanBoard(board:Board):Graph{
   const graph=serialise(board)
   const nodes=normaliseEmojiCards(graph.nodes.filter(n=>!removedShapes.has(n.data.shape||'')))
   const ids=new Set(nodes.map(n=>n.id))
-  return {...graph,nodes,edges:graph.edges.filter(e=>ids.has(e.source)&&ids.has(e.target))}
+  const cleaned={...graph,nodes,edges:graph.edges.filter(e=>ids.has(e.source)&&ids.has(e.target))}
+  return autoGroupAdjacent(cleaned,cleaned.gridSize||24)
 }
 
 function CardView({id,data,selected,width,height}:NodeProps<Card>){
@@ -61,7 +62,7 @@ function CardView({id,data,selected,width,height}:NodeProps<Card>){
     <NodeResizer minWidth={148} minHeight={62} color="#87d4bd" isVisible={!!selected&&!active&&!data.part&&!data.topic&&!data.group&&data.shape!=='emoji'} handleStyle={{width:8,height:8,borderRadius:3}}/>
     {!data.group&&handles.map(p=><Handle key={p} position={p} type="source" id={p} title="拖到另一张卡片的连接点"/>)}
     {data.part&&<div className="component-body" style={{transform:`rotate(${data.rotation||0}deg) scale(${data.flipX?-1:1},${data.flipY?-1:1})`}}><Circuit part={data.part} vertical={data.vertical} active={data.active}/>{poweredOn&&data.part==='LED'&&<span className="led-glow"/>}{poweredOn&&data.part==='二极管'&&<span className="diode-glow"/>}</div>}
-    {data.group?(active?<textarea className="nodrag nowheel group-title-editor" aria-label="组合标题" autoFocus value={data.text} onBlur={()=>edit(null)} onChange={e=>change(id,e.target.value)} onKeyDown={e=>{e.stopPropagation();if(e.key==='Escape'||(e.key==='Enter'&&!e.shiftKey))e.currentTarget.blur()}}/>:<div className="group-content"><span>组合容器</span><b>{data.text||'临时笔记组'}</b><small>{data.collapsed?'已折叠':'拖动外框可移动内部卡片'}</small></div>):shapeContent}
+    {data.group?(active?<textarea className="nodrag nowheel group-title-editor" aria-label="组合标题" autoFocus value={data.text} onBlur={()=>edit(null)} onChange={e=>change(id,e.target.value)} onKeyDown={e=>{e.stopPropagation();if(e.key==='Escape'||(e.key==='Enter'&&!e.shiftKey))e.currentTarget.blur()}}/>:<div className="group-content"><span>{data.autoGroup?'自动组合':'组合容器'}</span><b>{data.text||'临时笔记组'}</b><small>{data.collapsed?'已折叠':'拖动外框可移动内部卡片'}</small></div>):shapeContent}
     {data.group||shape==='emoji'?null:data.image?<img src={data.image} alt={data.text} draggable={false}/>:linked?
       <div className="citation">
         <button className="nodrag" title="打开原笔记" onClick={()=>open(linked)}><ExternalLink size={15}/></button>
@@ -105,7 +106,7 @@ function Workspace({jump,theme,initial,save,notes,open,actions}:Props){
   const saveRef=useRef(save)
   saveRef.current=save
   useEffect(()=>{
-    const needsCleanup=initial.nodes.some(n=>removedShapes.has(n.data.shape||''))||initial.nodes.some(n=>{
+    const needsCleanup=initial.nodes.length!==graph.nodes.length||initial.nodes.some(n=>removedShapes.has(n.data.shape||''))||initial.nodes.some(n=>{
       if(n.data.shape!=='emoji')return false
       const emoji=typeof n.data.emoji==='string'&&n.data.emoji?n.data.emoji:(n.data.text||'😀')
       return n.width!==64||n.height!==64||n.data.fontSize!==42||n.data.text!==emoji||n.data.emoji!==emoji
@@ -200,7 +201,7 @@ function Workspace({jump,theme,initial,save,notes,open,actions}:Props){
   function ungroup(id:string){
     const group=live.current.nodes.find(node=>node.id===id)
     if(!group?.data.group)return
-    commit({...live.current,nodes:live.current.nodes.filter(node=>node.id!==id).map(node=>node.data.groupId===id?{...node,hidden:false,data:{...node.data,groupId:undefined}}:node)})
+    commit({...live.current,nodes:live.current.nodes.filter(node=>node.id!==id).map(node=>node.data.groupId===id?{...node,hidden:false,data:{...node.data,groupId:undefined,autoGroupLocked:true}}:node)})
   }
   useLayoutEffect(()=>{
     active.current=true
@@ -233,7 +234,8 @@ function Workspace({jump,theme,initial,save,notes,open,actions}:Props){
     }
     n.selected=true
     const g=serialise(live.current)
-    commit({...g,nodes:[...g.nodes,n]})
+    const next={...g,nodes:[...g.nodes,n]}
+    commit(refreshGroupBounds(autoGroupAdjacent(next,next.gridSize||24),next.gridSize||24),g)
     if(!point&&n.position.y+n.height!>flow.screenToFlowPosition({x:r.right,y:r.bottom-88}).y)
       void flow.setCenter(n.position.x+n.width!/2,n.position.y+n.height!/2,{zoom:flow.getZoom(),duration:duration()})
     if(n.data.part)setEditing(null)
@@ -406,6 +408,12 @@ function Workspace({jump,theme,initial,save,notes,open,actions}:Props){
             return [{id:change.id,dx:change.position.x-node.position.x,dy:change.position.y-node.position.y}]
           })
           let nextNodes=applyNodeChanges(changes,g.nodes)
+          const movedCards=new Set(changes.flatMap(change=>change.type==='position'&&change.position?[change.id]:[]))
+          if(movedCards.size)nextNodes=nextNodes.map(node=>
+            movedCards.has(node.id)&&!node.data.group&&node.data.autoGroupLocked
+              ?{...node,data:{...node.data,autoGroupLocked:undefined}}
+              :node
+          )
           for(const move of groupMoves){
             nextNodes=nextNodes.map(node=>node.data.groupId===move.id?{...node,position:{x:node.position.x+move.dx,y:node.position.y+move.dy}}:node)
           }
@@ -414,7 +422,9 @@ function Workspace({jump,theme,initial,save,notes,open,actions}:Props){
           const finished=changes.some(c=>c.type==='position'&&c.dragging===false||c.type==='dimensions'&&c.resizing===false)
           if(moving&&!beforeMove.current)beforeMove.current=g
           if(finished||(!moving&&!beforeMove.current&&changes.some(c=>c.type==='position'&&c.position))){
-            commit(next,beforeMove.current||g)
+            const changedLayout=changes.some(c=>(c.type==='position'&&c.position)||(c.type==='dimensions'&&c.dimensions))
+            const settled=changedLayout?refreshGroupBounds(autoGroupAdjacent(next,next.gridSize||24),next.gridSize||24):next
+            commit(settled,beforeMove.current||g)
             beforeMove.current=null
           }else update(next)
         }}

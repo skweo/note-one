@@ -4,7 +4,7 @@ export const components=['电阻','电容','电感','二极管','LED','开关','
 export type ComponentName=typeof components[number]
 export type EntityType='person'|'project'|'note'|'custom'
 export type ShapeType='emoji'
-export type Card=Node<{text:string,image?:string,noteId?:string,topic?:boolean,parent?:string,part?:ComponentName,vertical?:boolean,vertex?:boolean,rotation?:number,flipX?:boolean,flipY?:boolean,color?:string,fontColor?:string,fontSize?:number,bold?:boolean,entityType?:EntityType,shape?:ShapeType,emoji?:string,points?:string,active?:boolean,strokeWidth?:number,strokeOpacity?:number,group?:boolean,groupId?:string,collapsed?:boolean},'card'>
+export type Card=Node<{text:string,image?:string,noteId?:string,topic?:boolean,parent?:string,part?:ComponentName,vertical?:boolean,vertex?:boolean,rotation?:number,flipX?:boolean,flipY?:boolean,color?:string,fontColor?:string,fontSize?:number,bold?:boolean,entityType?:EntityType,shape?:ShapeType,emoji?:string,points?:string,active?:boolean,strokeWidth?:number,strokeOpacity?:number,group?:boolean,groupId?:string,collapsed?:boolean,autoGroup?:boolean,autoGroupLocked?:boolean},'card'>
 export type GridStyle='dots'|'lines'|'blank'
 export type Graph={nodes:Card[],edges:Edge[],background?:'dots'|'blank',gridSize?:number,gridStyle?:GridStyle,snapToGrid?:boolean,mode?:'pan'|'select'}
 export type Board=Graph & {viewport?:Viewport}
@@ -58,6 +58,75 @@ export function arrangeGrid(g:Graph, ids?:Set<string>, gridSize=24):Graph{
     const position=positions.get(node.id)
     return position?{...node,position}:node
   })}
+}
+
+function groupBounds(nodes:Card[], gridSize:number):{position:{x:number,y:number},width:number,height:number}{
+  const padding=gridSize
+  const header=gridSize+10
+  const left=Math.min(...nodes.map(node=>node.position.x))
+  const top=Math.min(...nodes.map(node=>node.position.y))
+  const right=Math.max(...nodes.map(node=>node.position.x+(node.width||0)))
+  const bottom=Math.max(...nodes.map(node=>node.position.y+(node.height||0)))
+  return {
+    position:{x:Math.floor((left-padding)/gridSize)*gridSize,y:Math.floor((top-padding-header)/gridSize)*gridSize},
+    width:right-left+padding*2,
+    height:bottom-top+padding*2+header
+  }
+}
+
+function createGroup(nodes:Card[], gridSize:number, autoGroup=false):Card{
+  const bounds=groupBounds(nodes,gridSize)
+  const group=card(autoGroup?'临时笔记组':'笔记组',bounds.position.x,bounds.position.y,bounds.width,bounds.height)
+  group.zIndex=-1
+  group.data={...group.data,group:true,autoGroup,fontSize:14,color:'var(--accent)'}
+  return group
+}
+
+/** Keep group frames around their current members after a member moves. */
+export function refreshGroupBounds(g:Graph, gridSize=24):Graph{
+  const size=normaliseGridSize(gridSize)
+  let changed=false
+  const nodes=g.nodes.map(group=>{
+    if(!group.data.group)return group
+    const members=g.nodes.filter(node=>node.data.groupId===group.id)
+    if(!members.length)return group
+    const bounds=groupBounds(members,size)
+    if(group.position.x===bounds.position.x&&group.position.y===bounds.position.y&&group.width===bounds.width&&group.height===bounds.height)return group
+    changed=true
+    return {...group,position:bounds.position,width:bounds.width,height:bounds.height}
+  })
+  return changed?{...g,nodes}:g
+}
+
+/** Automatically group ordinary cards that form a vertically aligned stack. */
+export function autoGroupAdjacent(g:Graph, gridSize=24):Graph{
+  const size=normaliseGridSize(gridSize)
+  const candidates=g.nodes.filter(node=>!node.data.group&&!node.data.groupId&&!node.data.part&&node.data.shape!=='emoji'&&!node.hidden&&!node.data.autoGroupLocked)
+  const used=new Set<string>()
+  const groups:Card[]=[]
+  const members=new Map<string,string>()
+  const sorted=[...candidates].sort((a,b)=>a.position.y-b.position.y||a.position.x-b.position.x)
+  for(const first of sorted){
+    if(used.has(first.id))continue
+    const firstCenter=first.position.x+(first.width||0)/2
+    const firstBottom=first.position.y+(first.height||0)
+    const second=sorted.find(candidate=>!used.has(candidate.id)&&candidate.id!==first.id&&
+      Math.abs(candidate.position.x+(candidate.width||0)/2-firstCenter)<=size&&
+      candidate.position.y>=firstBottom&&candidate.position.y-firstBottom<=size*2&&
+      Math.abs((candidate.width||0)-(first.width||0))<=size)
+    if(!second)continue
+    const group=createGroup([first,second],size,true)
+    groups.push(group)
+    used.add(first.id)
+    used.add(second.id)
+    members.set(first.id,group.id)
+    members.set(second.id,group.id)
+  }
+  if(!groups.length)return g
+  return {...g,nodes:[...groups,...g.nodes.map(node=>{
+    const groupId=members.get(node.id)
+    return groupId?{...node,selected:false,data:{...node.data,groupId}}:node
+  })]}
 }
 
 // Keep decorative Emoji cards consistent when loading boards created by older
