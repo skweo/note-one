@@ -140,6 +140,16 @@ test('vertically adjacent ordinary cards are automatically grouped',()=>{
   assert.equal(result.nodes.find(node=>node.id===second.id)?.data.groupId,group.id)
 })
 
+test('a continuous vertical stack joins one group with more than two cards',()=>{
+  const cards=[card('A',0,0,180,80),card('B',0,112,180,80),card('C',0,224,180,80)]
+  const result=autoGroupAdjacent({nodes:cards,edges:[]},24)
+  assert.equal(result.nodes.filter(node=>node.data.group).length,1)
+  assert.equal(result.nodes.length,4)
+  const group=result.nodes.find(node=>node.data.group)
+  assert.ok(group)
+  assert.ok(cards.every(item=>result.nodes.find(node=>node.id===item.id)?.data.groupId===group.id))
+})
+
 test('automatic grouping ignores horizontal cards, distant cards, decorative cards, and locked cards',()=>{
   const horizontalA=card('A',0,0,180,80)
   const horizontalB=card('B',220,0,180,80)

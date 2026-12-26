@@ -109,18 +109,26 @@ export function autoGroupAdjacent(g:Graph, gridSize=24):Graph{
   for(const first of sorted){
     if(used.has(first.id))continue
     const firstCenter=first.position.x+(first.width||0)/2
-    const firstBottom=first.position.y+(first.height||0)
-    const second=sorted.find(candidate=>!used.has(candidate.id)&&candidate.id!==first.id&&
-      Math.abs(candidate.position.x+(candidate.width||0)/2-firstCenter)<=size&&
-      candidate.position.y>=firstBottom&&candidate.position.y-firstBottom<=size*2&&
-      Math.abs((candidate.width||0)-(first.width||0))<=size)
-    if(!second)continue
-    const group=createGroup([first,second],size,true)
+    const stack=[first]
+    let current=first
+    while(true){
+      const currentBottom=current.position.y+(current.height||0)
+      const next=sorted.filter(candidate=>!used.has(candidate.id)&&!stack.some(node=>node.id===candidate.id)&&
+        Math.abs(candidate.position.x+(candidate.width||0)/2-firstCenter)<=size&&
+        candidate.position.y>=currentBottom&&candidate.position.y-currentBottom<=size*2&&
+        Math.abs((candidate.width||0)-(first.width||0))<=size)
+        .sort((a,b)=>a.position.y-b.position.y||a.position.x-b.position.x)[0]
+      if(!next)break
+      stack.push(next)
+      current=next
+    }
+    if(stack.length<2)continue
+    const group=createGroup(stack,size,true)
     groups.push(group)
-    used.add(first.id)
-    used.add(second.id)
-    members.set(first.id,group.id)
-    members.set(second.id,group.id)
+    for(const node of stack){
+      used.add(node.id)
+      members.set(node.id,group.id)
+    }
   }
   if(!groups.length)return g
   return {...g,nodes:[...groups,...g.nodes.map(node=>{
