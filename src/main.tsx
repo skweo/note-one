@@ -627,7 +627,7 @@ function App({initial}:{initial:Note[]}){
   }
 
   useEffect(()=>{
-    document.title=current?titleOf(current)+' · Note One':'Note One'
+    document.title=current?titleOf(current)+' · Sailpad':'Sailpad'
   },[current?.title,id])
   useEffect(()=>{
     void publishMCPState()
@@ -803,7 +803,7 @@ function App({initial}:{initial:Note[]}){
       <PreferencesDialog initial={modal} settings={settings} close={()=>show(null)}
         folders={<Folders notes={notes}/>} transfer={<>
           <p>笔记存放在当前浏览器。清理网站数据或更换电脑前，请先导出备份。备份包含全部笔记和回收站内容。</p>
-          <button className="new" onClick={()=>{download('Note-One-'+Date.now()+'.json',JSON.stringify({format:'note-one/1',notes:live.current}));show(null)}}><Download/>导出全部笔记 (.json)</button>
+          <button className="new" onClick={()=>{download('Sailpad-'+Date.now()+'.json',JSON.stringify({format:'note-one/1',notes:live.current}));show(null)}}><Download/>导出全部笔记 (.json)</button>
           <button onClick={()=>file.current?.click()}><Upload/>导入备份为副本</button>
           <input type="file" accept=".json" hidden ref={file} onChange={e=>{const f=e.target.files?.[0];if(f)void restore(f);e.target.value=''}}/>
           <ImportCSV folder={current?.folder||selectedFolder||'我的项目'} save={async note=>{

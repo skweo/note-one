@@ -37,7 +37,7 @@ export function usePreferences(){
   return {prefs,theme,update,classes} as const
 }
 const pages=[
-  {title:'偏好',icon:SlidersHorizontal,description:'调整 Note One 的外观和阅读体验',keywords:'外观 主题 配色 浅色 深色 高对比度 动画 字号 宽度 正文 编辑时间'},
+  {title:'偏好',icon:SlidersHorizontal,description:'调整外观和阅读体验',keywords:'外观 主题 配色 浅色 深色 高对比度 动画 字号 宽度 正文 编辑时间'},
   {title:'侧边栏',icon:PanelLeft,description:'设置笔记列表的显示方式',keywords:'紧凑 间距 列表 密度'},
   {title:'本地文件夹',icon:FolderOpen,description:'在系统文件管理器中打开常用目录',keywords:'路径 固定 本地 磁盘'},
   {title:'备份与导入',icon:Database,description:'保存笔记副本，或从文件中导入内容',keywords:'导出 JSON CSV 表格 恢复'},
@@ -67,6 +67,7 @@ export function PreferencesDialog({initial,settings,close,folders,transfer}:Prop
     if(e.target===e.currentTarget)close()
   }}>
     <div className="pref-nav">
+      <div className="pref-product"><img src="/mark.svg" width="26" height="26" alt=""/>Sailpad</div>
       <label><Search size={17}/><input autoFocus type="search" placeholder="搜索设置" aria-label="搜索设置" value={search} onChange={e=>setSearch(e.target.value)}/></label>
       {results.map(({title,icon:Icon},i)=><div key={title}>
         {(!search&&[0,2,4].includes(i))&&<small>{i===0?'个人设置':i===2?'工作空间':'帮助'}</small>}

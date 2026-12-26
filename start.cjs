@@ -14,7 +14,7 @@ const local=require('./server/local.cjs').localAPI({address})
 const server=http.createServer((req,res)=>local(req,res,()=>{
   function reject(){res.writeHead(404);res.end()}
   if(![host+':'+port,'localhost:'+port].includes(req.headers.host)||req.method!=='GET')return reject()
-  if(req.url==='/status'){res.end('Note One');return}
+  if(req.url==='/status'){res.setHeader('Content-Type','text/plain; charset=utf-8');res.end('Sailpad');return}
   const url=req.url.split('?')[0]
   const file=path.resolve(root,url==='/'?'index.html':'.'+url)
   if(!file.startsWith(root+path.sep))return reject()
@@ -27,9 +27,10 @@ const server=http.createServer((req,res)=>local(req,res,()=>{
 server.on('error',error=>{
   if(error.code!=='EADDRINUSE')throw error
   http.get(address+'/status',res=>{
+    res.setEncoding('utf8')
     let body=''
     res.on('data',chunk=>body+=chunk)
-    res.on('end',()=>{if(body==='Note One')open();else console.error('Port 5186 is busy.')})
+    res.on('end',()=>{if(body==='Sailpad'||body==='Note One')open();else console.error('Port 5186 is busy.')})
   })
 })
-server.listen(port,host,()=>{console.log('Note One   '+address);open()})
+server.listen(port,host,()=>{console.log('Sailpad   '+address);open()})

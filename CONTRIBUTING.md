@@ -1,4 +1,4 @@
-# 参与 Note One
+# 参与 Sailpad
 
 欢迎用中文或英文提交 Issue 和 Pull Request。报告问题时，请给出浏览器、系统、复现步骤和预期结果。请使用虚构内容制作最小示例，并裁掉截图中的个人路径。
 
@@ -9,6 +9,7 @@
 - Base 的数据处理放在 `src/base/model.ts`，界面放在 `src/base/Base.tsx`。修改数据结构时保留旧笔记及备份的读取能力。
 - 公式解析与编辑器装饰分别在 `src/math/latex.ts` 和 `src/math/Math.tsx`。保留可编辑源码，避免改动代码块。
 - 修改本地文件操作后，在桌面服务与 Vite 环境分别验证目标目录，保留本机地址和来源校验。
+- 网页与桌面图标共用 `public/mark.svg`。修改后运行 `npx tauri icon public/mark.svg -o output/icons`，用输出目录中的同名文件更新 `src-tauri/icons/`，并检查 16 和 32 像素的显示效果。
 
 ## 提交前
 

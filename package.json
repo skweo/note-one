@@ -1,9 +1,9 @@
 {
-  "name": "note-one",
-  "version": "1.1.0",
-  "description": "Local-first desktop notes with a block editor, infinite canvas, database views and LaTeX",
+  "name": "sailpad",
+  "version": "1.1.1",
+  "description": "Sailpad — Local-first desktop notes with a block editor, infinite canvas, database views and LaTeX",
   "license": "MIT",
-  "repository": "github:skweo/note-one",
+  "repository": "github:skweo/sailpad",
   "engines": {
     "node": ">=24"
   },

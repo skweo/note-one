@@ -25,11 +25,22 @@ fn absolute_local_path(value: &str) -> Result<PathBuf, String> {
 }
 
 fn default_backup_directory() -> PathBuf {
-    std::env::var_os("USERPROFILE")
+    let home = std::env::var_os("USERPROFILE")
         .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("."))
-        .join("Note One")
-        .join("Backups")
+        .unwrap_or_else(|| PathBuf::from("."));
+    let legacy = home.join("Note One").join("Backups");
+    if legacy.is_dir() {
+        return legacy;
+    }
+    let previous = home.join("页舟").join("Backups");
+    if previous.is_dir() {
+        return previous;
+    }
+    let previous = home.join("PageSail").join("Backups");
+    if previous.is_dir() {
+        return previous;
+    }
+    home.join("Sailpad").join("Backups")
 }
 
 fn open_folder(path: &Path) -> Result<(), String> {
@@ -52,7 +63,7 @@ fn pick_folder() -> Result<Option<String>, String> {
     #[cfg(target_os = "windows")]
     {
         return Ok(rfd::FileDialog::new()
-            .set_title("选择 Note One 项目工作区")
+            .set_title("选择 Sailpad 项目工作区")
             .pick_folder()
             .map(|path| path.to_string_lossy().into_owned()));
     }
@@ -65,6 +76,7 @@ fn pick_folder() -> Result<Option<String>, String> {
 #[tauri::command]
 fn local_action(action: String, payload: Value) -> Result<Value, String> {
     match action.as_str() {
+        "backup-directory" => Ok(json!({"path":default_backup_directory()})),
         "backup" => {
             let notes = payload
                 .get("notes")
@@ -85,7 +97,7 @@ fn local_action(action: String, payload: Value) -> Result<Value, String> {
                 return Err("请选择本机磁盘上已存在的文件夹。".into());
             }
             let name = format!(
-                "Note-One-{}-{}.json",
+                "Sailpad-{}-{}.json",
                 chrono_like_timestamp(),
                 &uuid::Uuid::new_v4().to_string()[..8]
             );

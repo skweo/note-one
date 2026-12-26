@@ -1,5 +1,18 @@
-<svg viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg">
-<rect x="1" y="1" width="34" height="34" rx="10" fill="#24634e"/>
-<path d="M10 26V10l16 16V10" fill="none" stroke="white" stroke-linejoin="round" stroke-linecap="round" stroke-width="3.2"/>
-<path d="M17 10h3m-3 16h3" stroke="#b5dab4" stroke-width="3" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 128 128">
+  <title>Sailpad</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2=".8" y2="1">
+      <stop stop-color="#27836b"/>
+      <stop offset="1" stop-color="#104b3e"/>
+    </linearGradient>
+    <linearGradient id="sheet" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#fffef8"/>
+      <stop offset="1" stop-color="#eaf6ed"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="124" height="124" rx="30" fill="url(#bg)"/>
+  <path d="M37 20h35l20 20v68H37z" fill="url(#sheet)"/>
+  <path d="M72 20v20h20" fill="#91e3bf"/>
+  <path d="M51 56h27M51 69h27M51 82h18" fill="none" stroke="#4d806b" stroke-linecap="round" stroke-width="5"/>
+  <path d="M51 96h11" fill="none" stroke="#91e3bf" stroke-linecap="round" stroke-width="5"/>
 </svg>

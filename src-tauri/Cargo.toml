@@ -1,10 +1,10 @@
 [package]
 name = "note_one"
-version = "1.1.0"
-description = "Local-first desktop notes"
-authors = ["Note One contributors"]
+version = "1.1.1"
+description = "Sailpad — 本地笔记与无限画布"
+authors = ["Sailpad contributors"]
 license = "MIT"
-repository = "https://github.com/skweo/note-one"
+repository = "https://github.com/skweo/sailpad"
 edition = "2024"
 rust-version = "1.92"
 

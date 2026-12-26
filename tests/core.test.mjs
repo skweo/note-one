@@ -2,12 +2,12 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createServer} from 'node:http'
 import {once} from 'node:events'
-import {mkdtemp, readFile, rm} from 'node:fs/promises'
+import {mkdir, mkdtemp, readFile, rm} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {defaults,indexEntries,project,viewsOf,validBase,makeView,saveViews} from '../src/base/model.ts'
 import {tokens,formula,selectionFormula} from '../src/math/latex.ts'
-import {localAPI} from '../server/local.cjs'
+import {defaultBackupDirectory,localAPI} from '../server/local.cjs'
 import {parseCSV,decodeCSV,csvBody} from '../src/csv.ts'
 
 test('CSV import preserves quoted cells, line breaks and leading zeros',()=>{
@@ -46,6 +46,21 @@ test('selection conversion keeps outer spaces, rejects invalid, multiline and al
   }
 })
 
+test('new installations use Sailpad while existing backup folders stay in place',async t=>{
+  const home=await mkdtemp(join(tmpdir(),'yezhou-'))
+  t.after(()=>rm(home,{recursive:true,force:true}))
+  assert.equal(defaultBackupDirectory(home),join(home,'Sailpad','Backups'))
+  const previousBrand=join(home,'PageSail','Backups')
+  await mkdir(previousBrand,{recursive:true})
+  assert.equal(defaultBackupDirectory(home),previousBrand)
+  const previous=join(home,'页舟','Backups')
+  await mkdir(previous,{recursive:true})
+  assert.equal(defaultBackupDirectory(home),previous)
+  const legacy=join(home,'Note One','Backups')
+  await mkdir(legacy,{recursive:true})
+  assert.equal(defaultBackupDirectory(home),legacy)
+})
+
 test('local service opens the chosen directory and keeps backup files distinct',async t=>{
   const directory=await mkdtemp(join(tmpdir(),'note-one-'))
   const custom=await mkdtemp(join(tmpdir(),'note-one-custom-'))
@@ -59,7 +74,9 @@ test('local service opens the chosen directory and keeps backup files distinct',
   const api=localAPI({address,directory,pick:()=>picked,open:p=>opened.push(p)})
   const post=(action,payload,origin=address)=>fetch(address+'/local/'+action,{method:'POST',headers:{'content-type':'application/json','x-note-one':'desktop',origin},body:JSON.stringify(payload)})
   const backup={format:'note-one/1',notes:[{title:'测试'}]}
+  assert.deepEqual(await (await post('backup-directory',{})).json(),{path:directory})
   const files=await Promise.all([1,2].map(async()=> (await (await post('backup',backup)).json()).name))
+  assert.match(files[0],/^Sailpad-.*\.json$/)
   assert.notEqual(files[0],files[1])
   assert.deepEqual(JSON.parse(await readFile(join(directory,files[0]),'utf8')),backup)
   const customFile=await (await post('backup',{...backup,directory:custom})).json()

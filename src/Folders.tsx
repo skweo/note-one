@@ -1,4 +1,4 @@
-import {useState} from 'react'
+import {useEffect,useState} from 'react'
 import {FolderOpen,FolderPlus,Archive,CodeXml,X} from 'lucide-react'
 import type { Note } from './storage'
 import {local} from './local'
@@ -14,6 +14,10 @@ export function Folders({notes}:{notes:Note[]}){
   const [paths,setPaths]=useState<string[]>(readPinnedPaths)
   const [autoBackupEnabled,setAutoBackupEnabled]=useState(()=>localStorage.getItem('autoBackupEnabled')!=='false')
   const [autoBackupPath,setAutoBackupPath]=useState(()=>localStorage.getItem('autoBackupPath')||'')
+  const [defaultPath,setDefaultPath]=useState('')
+  useEffect(()=>{
+    if(!autoBackupPath)local('backup-directory',{}).then(data=>setDefaultPath(data.path)).catch(()=>setDefaultPath(''))
+  },[autoBackupPath])
   const [input,setInput]=useState('')
   const [message,setMessage]=useState('')
   const [busy,setBusy]=useState(false)
@@ -69,7 +73,7 @@ export function Folders({notes}:{notes:Note[]}){
         setAutoBackupEnabled(next)
       }}><i/></button>
     </div>
-    <p>当前目录：{autoBackupPath||'用户主目录 / Note One / Backups'}</p>
+    <p>当前目录：{autoBackupPath||defaultPath||'默认备份目录'}</p>
     <button disabled={busy} onClick={chooseAutoBackup}><FolderPlus/>选择自动备份文件夹</button>
     <button disabled={busy||!autoBackupPath} onClick={resetAutoBackup}><FolderOpen/>恢复默认目录</button>
     <button disabled={busy} onClick={()=>perform('backups',autoBackupPath||undefined)}><FolderOpen/>打开备份文件夹</button>

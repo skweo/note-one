@@ -9,5 +9,6 @@ output/
 *.tsbuildinfo
 .DS_Store
 Note-One-*.json
+Sailpad-*.json
 Backups/
 coverage/

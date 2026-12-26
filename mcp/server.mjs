@@ -14,12 +14,12 @@ async function bridge(payload){
       origin:appUrl
     },body:JSON.stringify(payload)})
   }catch{
-    throw Error('无法连接 Note One。请先启动电脑端应用。')
+    throw Error('无法连接 Sailpad。请先启动电脑端应用。')
   }
   const data=await response.json().catch(()=>null)
   if(!response.ok){
-    if(data?.error==='no-state')throw Error('Note One 尚未发布当前笔记状态，请先打开应用并等待片刻。')
-    throw Error(data?.error||'Note One MCP 桥接请求失败')
+    if(data?.error==='no-state')throw Error('Sailpad 尚未发布当前笔记状态，请先打开应用并等待片刻。')
+    throw Error(data?.error||'Sailpad MCP 桥接请求失败')
   }
   return data
 }
@@ -39,11 +39,11 @@ function result(value){return {content:[{type:'text',text:typeof value==='string
 function errorResult(error){return {content:[{type:'text',text:error instanceof Error?error.message:String(error)}],isError:true}}
 async function run(fn){try{return await fn()}catch(error){return errorResult(error)}}
 
-const server=new McpServer({name:'note-one',version:'1.0.0'})
+const server=new McpServer({name:'note-one',title:'Sailpad',version:'1.0.0'})
 
 server.registerTool('search_notes',{
-  title:'搜索 Note One 笔记',
-  description:'按标题、笔记本、标签和正文搜索 Note One 中的笔记。',
+  title:'搜索 Sailpad 笔记',
+  description:'按标题、笔记本、标签和正文搜索 Sailpad 中的笔记。',
   inputSchema:{query:z.string().min(1),includeTrash:z.boolean().optional(),limit:z.number().int().min(1).max(100).optional()},
   annotations:{readOnlyHint:true,destructiveHint:false,openWorldHint:false}
 },async({query,includeTrash=false,limit=20})=>run(async()=>{
@@ -58,7 +58,7 @@ server.registerTool('search_notes',{
 }))
 
 server.registerTool('read_note',{
-  title:'读取 Note One 笔记',
+  title:'读取 Sailpad 笔记',
   description:'按笔记 ID 或标题读取一篇笔记的完整数据。',
   inputSchema:{id:z.string().optional(),title:z.string().optional()},
   annotations:{readOnlyHint:true,destructiveHint:false,openWorldHint:false}
@@ -70,8 +70,8 @@ server.registerTool('read_note',{
 }))
 
 server.registerTool('create_note',{
-  title:'创建 Note One 笔记',
-  description:'创建一篇新笔记。创建后会出现在当前 Note One 应用中。',
+  title:'创建 Sailpad 笔记',
+  description:'创建一篇新笔记。创建后会出现在当前 Sailpad 应用中。',
   inputSchema:{title:z.string().min(1),folder:z.string().optional(),content:z.string().optional(),type:z.enum(['paragraph','heading','codeBlock','checkListItem','bulletListItem']).optional(),language:z.string().optional(),level:z.number().int().min(1).max(3).optional()},
   annotations:{readOnlyHint:false,destructiveHint:false,openWorldHint:false}
 },async(args)=>run(async()=>{
@@ -80,7 +80,7 @@ server.registerTool('create_note',{
 }))
 
 server.registerTool('update_note',{
-  title:'更新 Note One 笔记',
+  title:'更新 Sailpad 笔记',
   description:'更新笔记标题或正文。正文参数会替换整篇正文。',
   inputSchema:{id:z.string(),title:z.string().optional(),content:z.string().optional(),type:z.enum(['paragraph','heading','codeBlock','checkListItem','bulletListItem']).optional(),language:z.string().optional(),level:z.number().int().min(1).max(3).optional()},
   annotations:{readOnlyHint:false,destructiveHint:false,openWorldHint:false}
@@ -90,7 +90,7 @@ server.registerTool('update_note',{
 }))
 
 server.registerTool('append_block',{
-  title:'追加 Note One 区块',
+  title:'追加区块',
   description:'在笔记末尾追加一个段落、标题、代码块、待办或项目符号区块。',
   inputSchema:{id:z.string(),content:z.string(),type:z.enum(['paragraph','heading','codeBlock','checkListItem','bulletListItem']).optional(),language:z.string().optional(),level:z.number().int().min(1).max(3).optional(),checked:z.boolean().optional()},
   annotations:{readOnlyHint:false,destructiveHint:false,openWorldHint:false}
@@ -100,7 +100,7 @@ server.registerTool('append_block',{
 }))
 
 server.registerTool('move_block',{
-  title:'移动 Note One 区块',
+  title:'移动区块',
   description:'按正文中的顶层区块索引移动区块。索引从 0 开始。',
   inputSchema:{id:z.string(),fromIndex:z.number().int().min(0),toIndex:z.number().int().min(0)},
   annotations:{readOnlyHint:false,destructiveHint:false,openWorldHint:false}
@@ -110,7 +110,7 @@ server.registerTool('move_block',{
 }))
 
 server.registerTool('link_notes',{
-  title:'建立 Note One 双向链接',
+  title:'建立双向链接',
   description:'在来源笔记末尾插入指向目标笔记的 Wiki 链接。',
   inputSchema:{sourceId:z.string(),targetId:z.string()},
   annotations:{readOnlyHint:false,destructiveHint:false,openWorldHint:false}
@@ -120,7 +120,7 @@ server.registerTool('link_notes',{
 }))
 
 server.registerTool('list_backlinks',{
-  title:'查看 Note One 反向链接',
+  title:'查看反向链接',
   description:'列出正文中引用指定笔记标题的页面。',
   inputSchema:{id:z.string().optional(),title:z.string().optional()},
   annotations:{readOnlyHint:true,destructiveHint:false,openWorldHint:false}
@@ -134,7 +134,7 @@ server.registerTool('list_backlinks',{
 }))
 
 server.registerTool('delete_note',{
-  title:'移入 Note One 回收站',
+  title:'移入回收站',
   description:'把指定笔记移入回收站。',
   inputSchema:{id:z.string()},
   annotations:{readOnlyHint:false,destructiveHint:true,openWorldHint:false}
@@ -144,7 +144,7 @@ server.registerTool('delete_note',{
 }))
 
 server.registerTool('restore_note',{
-  title:'恢复 Note One 笔记',
+  title:'恢复 Sailpad 笔记',
   description:'从回收站恢复指定笔记。',
   inputSchema:{id:z.string()},
   annotations:{readOnlyHint:false,destructiveHint:false,openWorldHint:false}
@@ -156,6 +156,6 @@ server.registerTool('restore_note',{
 async function main(){
   const transport=new StdioServerTransport()
   await server.connect(transport)
-  console.error('Note One MCP server connected to '+appUrl)
+  console.error('Sailpad MCP server connected to '+appUrl)
 }
 main().catch(error=>{console.error(error);process.exit(1)})

@@ -1,8 +1,8 @@
-# Note One
+# <img src="public/mark.svg" width="32" height="32" alt=""> Sailpad
 
 一款面向 Windows 的本地优先中文笔记应用。支持区块编辑、LaTeX、代码高亮、无限画布、Base 数据库和本地 MCP。
 
-[![CI](https://github.com/skweo/note-one/actions/workflows/ci.yml/badge.svg)](https://github.com/skweo/note-one/actions/workflows/ci.yml) [![License](https://img.shields.io/badge/license-MIT-256249)](LICENSE)
+[![CI](https://github.com/skweo/sailpad/actions/workflows/ci.yml/badge.svg)](https://github.com/skweo/sailpad/actions/workflows/ci.yml) [![License](https://img.shields.io/badge/license-MIT-256249)](LICENSE)
 
 ## 功能
 
@@ -22,8 +22,8 @@
 需要 Node.js 24 或更高版本。
 
 ```sh
-git clone https://github.com/skweo/note-one.git
-cd note-one
+git clone https://github.com/skweo/sailpad.git
+cd sailpad
 npm ci
 npm run build
 npm start
@@ -50,7 +50,7 @@ npm run desktop:build
 
 ## MCP 接入 Codex
 
-先启动 Note One，再在 Codex 的 `~/.codex/config.toml` 中加入：
+先启动 Sailpad，再在 Codex 的 `~/.codex/config.toml` 中加入：
 
 ```toml
 [mcp_servers.note_one]

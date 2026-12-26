@@ -1,4 +1,5 @@
 const fs=require('node:fs/promises')
+const {statSync}=require('node:fs')
 const path=require('node:path')
 const os=require('node:os')
 const {execFile}=require('node:child_process')
@@ -13,7 +14,7 @@ async function windowsFolder(folder){
     '$shell=New-Object -ComObject Shell.Application',
     '$target=$env:NOTE_ONE_FOLDER',
     'if(!$target){',
-    "  $choice=$shell.BrowseForFolder(0,'Note One',0x51,17)",
+    "  $choice=$shell.BrowseForFolder(0,'选择 Sailpad 工作区',0x51,17)",
     '  if($choice){[Console]::Write($choice.Self.Path)}',
     '  exit 0',
     '}',
@@ -41,7 +42,20 @@ async function launch(folder){
   await execute(process.platform==='darwin'?'open':'xdg-open',[folder],{timeout:10000})
 }
 
-function localAPI({address,directory=path.join(os.homedir(),'Note One','Backups'),open=launch,
+function defaultBackupDirectory(home=os.homedir()){
+  const legacy=path.join(home,'Note One','Backups')
+  try{if(statSync(legacy).isDirectory())return legacy}
+  catch(error){if(error.code!=='ENOENT'&&error.code!=='ENOTDIR')return legacy}
+  const previous=path.join(home,'页舟','Backups')
+  try{if(statSync(previous).isDirectory())return previous}
+  catch(error){if(error.code!=='ENOENT'&&error.code!=='ENOTDIR')return previous}
+  const previousBrand=path.join(home,'PageSail','Backups')
+  try{if(statSync(previousBrand).isDirectory())return previousBrand}
+  catch(error){if(error.code!=='ENOENT'&&error.code!=='ENOTDIR')return previousBrand}
+  return path.join(home,'Sailpad','Backups')
+}
+
+function localAPI({address,directory=defaultBackupDirectory(),open=launch,
   pick=process.platform==='win32'?()=>windowsFolder():null}={}){
   let mcpState=null
   const mcpCommands=[]
@@ -65,6 +79,7 @@ function localAPI({address,directory=path.join(os.homedir(),'Note One','Backups'
     if(req.method!=='POST'||!['127.0.0.1:'+port,'localhost:'+port].includes(host)||req.headers.origin!=='http://'+host||
       req.headers['content-type']?.split(';')[0].trim()!=='application/json'||req.headers['x-note-one']!=='desktop')return reply(403,{})
     const backup=req.url==='/local/backup'
+    if(req.url==='/local/backup-directory')return reply(200,{path:directory})
     const mcp=req.url==='/local/mcp'
     if(!backup&&!mcp&&req.url!=='/local/open')return reply(404,{})
     try{
@@ -100,7 +115,7 @@ function localAPI({address,directory=path.join(os.homedir(),'Note One','Backups'
         if(input?.format!=='note-one/1'||!Array.isArray(input.notes))return reply(400,{})
         const target=await backupDirectory(input.directory)
         const backupBytes=Buffer.from(JSON.stringify({format:'note-one/1',notes:input.notes}))
-        const name='Note-One-'+new Date().toISOString().replace(/[:.]/g,'-')+'-'+randomUUID().slice(0,8)+'.json'
+        const name='Sailpad-'+new Date().toISOString().replace(/[:.]/g,'-')+'-'+randomUUID().slice(0,8)+'.json'
         await fs.writeFile(path.join(target,name),backupBytes,{flag:'wx',mode:0o600})
         return reply(201,{name})
       }
@@ -125,4 +140,4 @@ function localAPI({address,directory=path.join(os.homedir(),'Note One','Backups'
     }catch(e){return reply(400,{error:e.code==='ENOENT'?'missing':e.code==='EACCES'?'denied':'invalid'})}
   }
 }
-module.exports={localAPI}
+module.exports={localAPI,defaultBackupDirectory}

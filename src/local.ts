@@ -1,6 +1,6 @@
 import { invoke } from '@tauri-apps/api/core'
 
-const unavailable='请双击 Note One.cmd 启动本地服务，再从打开的页面重试。'
+const unavailable='请双击 Sailpad.cmd 启动本地服务，再从打开的页面重试。'
 const isTauri=typeof window!=='undefined' && '__TAURI_INTERNALS__' in window
 
 export async function local(action:string,payload:unknown){
