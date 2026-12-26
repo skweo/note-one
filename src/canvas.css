@@ -47,6 +47,14 @@
 .diagram-box,.workspace button.rotate-part,.edge-label{position:absolute;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:11px;box-shadow:0 6px 26px #14281e14;left:18px;top:76px;padding:12px;width:220px;max-height:calc(100% - 170px);overflow:auto;font-size:13px}
 .diagram-box p{color:var(--hint);line-height:1.75;margin:10px 6px 3px}
 .diagram-box b{display:block;margin:4px 6px 10px}
+.circuit-status{display:flex;align-items:center;gap:8px;margin:0 2px 10px;padding:8px 9px;border:1px solid var(--line);border-radius:9px;background:var(--surface);font-size:12px}
+.circuit-status span{width:8px;height:8px;border-radius:50%;background:#8b948f;box-shadow:0 0 0 3px #8b948f22;flex:none}
+.circuit-status.is-on{border-color:#70d8aa66;color:#bff4da}
+.circuit-status.is-on span{background:#72e0ae;box-shadow:0 0 0 3px #72e0ae2e,0 0 10px #72e0aeaa}
+.circuit-status.has-warning{border-color:#f3bd7266;color:#f8d49d}
+.circuit-status.has-warning span{background:#f3bd72;box-shadow:0 0 0 3px #f3bd722e,0 0 10px #f3bd72aa}
+.circuit-status strong{font-weight:600;flex:1}
+.circuit-status small{color:var(--hint);white-space:nowrap}
 .diagram-box button{width:100%;justify-content:flex-start;background:var(--surface);margin-top:4px}
 .diagram-box button:disabled{cursor:default}
 .parts{display:grid;grid-template-columns:1fr 1fr;gap:3px}
@@ -64,6 +72,7 @@
 .workspace .card.electric.active .component-body{filter:drop-shadow(0 0 8px var(--accent));color:var(--accent)}
 .workspace .card.electric.part-LED.powered .component-body{color:#ffe7a1;filter:drop-shadow(0 0 12px #f6d76caa)}
 .workspace .card.electric.part-二极管.powered .component-body{color:#c6f7df;filter:drop-shadow(0 0 9px #72e8ba88)}
+.workspace .card.electric.fault .component-body{color:#f3bd72;filter:drop-shadow(0 0 8px #f3bd7266)}
 .workspace .led-glow{position:absolute;width:24px;height:24px;border-radius:50%;background:#f7e27a;box-shadow:0 0 20px 10px #f7d95c88;opacity:.9}
 .workspace .diode-glow{position:absolute;width:18px;height:18px;border-radius:50%;background:#9df0c8;box-shadow:0 0 14px 6px #72e8ba66;opacity:.52}
 .workspace .card.electric .cardText,.workspace .card.electric textarea{position:absolute;bottom:100%;padding:0 4px;left:50%;translate:-50% 0;width:146px;font-size:13px;text-align:center;max-height:50px}

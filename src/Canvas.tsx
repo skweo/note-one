@@ -8,7 +8,7 @@ import '@xyflow/react/dist/style.css'
 import { addBranch,layoutTopics,linkGraph,components,card,normaliseEmojiCards, serialise, type Board, type Graph, type Card } from './graph'
 import { extractText, type Note } from './storage'
 import {MathText} from './math/Math'
-import {poweredCircuitNodes} from './circuitState'
+import {analyseCircuit, type CircuitAnalysis} from './circuitState'
 import './canvas.css'
 
 type Props={
@@ -18,7 +18,7 @@ type Props={
 }
 type Interaction={
   editing:string|null,edit:(id:string|null)=>void,change:(id:string,value:string)=>void,
-  notes:Note[],open:(note:Note)=>void,powered:ReadonlySet<string>
+  notes:Note[],open:(note:Note)=>void,powered:ReadonlySet<string>,analysis:CircuitAnalysis
 }
 const Context=createContext<Interaction>(null!)
 const positions=[Position.Left,Position.Right,Position.Top,Position.Bottom]
@@ -40,10 +40,11 @@ function cleanBoard(board:Board):Graph{
 }
 
 function CardView({id,data,selected,width,height}:NodeProps<Card>){
-  const {editing,edit,change,notes,open,powered}=useContext(Context)
+  const {editing,edit,change,notes,open,powered,analysis}=useContext(Context)
   const linked=notes.find(n=>n.id===data.noteId)
   const active=editing===id
   const poweredOn=!!data.part&&(data.part==='开关'?!!data.active:powered.has(id))
+  const faulty=analysis.reverseDiodes.has(id)||analysis.openSwitches.has(id)
   const rotatedVertical=!!data.part&&((data.rotation||0)%180!==0)
   const vertical=!!data.vertical||rotatedVertical
   const handles=data.part==='接地'?[Position.Top]:data.part&&data.part!=='接点'?
@@ -52,7 +53,7 @@ function CardView({id,data,selected,width,height}:NodeProps<Card>){
   const shape=data.shape
   const shapeContent=shape==='emoji'?<span className="emoji-node">{data.emoji||'😀'}</span>:null
   const visibleShape=shape==='emoji'?shape:undefined
-  return <div className={'card'+(selected?' chosen':'')+(data.topic?' topic'+(data.parent?'':' central'):'')+(data.part?' electric part-'+data.part:'')+(data.vertex?' vertex':'')+(data.entityType?' entity-'+data.entityType:'')+(visibleShape?' shape-'+visibleShape:'')+(data.active?' active':'')+(powered.has(id)?' powered':'')} style={style} onDoubleClick={e=>{
+  return <div className={'card'+(selected?' chosen':'')+(data.topic?' topic'+(data.parent?'':' central'):'')+(data.part?' electric part-'+data.part:'')+(data.vertex?' vertex':'')+(data.entityType?' entity-'+data.entityType:'')+(visibleShape?' shape-'+visibleShape:'')+(data.active?' active':'')+(powered.has(id)?' powered':'')+(faulty?' fault':'')} style={style} onDoubleClick={e=>{
     e.stopPropagation()
     if(linked)open(linked)
     else if(!data.image)edit(id)
@@ -238,7 +239,8 @@ function Workspace({jump,theme,initial,save,notes,open,actions}:Props){
   const topic=picked?.data.topic?picked:undefined
   const parent=topic&&graph.nodes.find(n=>n.id===topic.data.parent)
   const wire=graph.edges.find(e=>e.selected)
-  const powered=poweredCircuitNodes(graph)
+  const circuit=analyseCircuit(graph)
+  const powered=circuit.powered
   function updateNode(id:string, patch:Partial<Card['data']>){
     const g=live.current
     commit({...g,nodes:g.nodes.map(n=>n.id===id?{...n,data:{...n.data,...patch}}:n)})
@@ -335,12 +337,12 @@ function Workspace({jump,theme,initial,save,notes,open,actions}:Props){
   }
   const selected=graph.nodes.some(n=>n.selected)||graph.edges.some(e=>e.selected)
   return <div className="workspace" ref={wrap}>
-    <Context.Provider value={{editing,edit,notes,open,powered,change:(id,text)=>{
+    <Context.Provider value={{editing,edit,notes,open,powered,analysis:circuit,change:(id,text)=>{
       const g=live.current
       commit({...g,nodes:g.nodes.map(n=>n.id===id?{...n,data:{...n.data,text}}:n)},writing.current===id?null:g)
       writing.current=id
     }}}>
-      <ReactFlow<Card> nodes={graph.nodes} edges={graph.edges.map(e=>e.type==='step'?{...e,markerEnd:undefined,style:{stroke:'var(--accent)',strokeWidth:Number((e.style as any)?.strokeWidth||2)}}:e)} nodeTypes={nodeTypes}
+      <ReactFlow<Card> nodes={graph.nodes} edges={graph.edges.map(e=>e.type==='step'?{...e,markerEnd:undefined,style:{...(e.style||{}),stroke:circuit.conductingEdges.has(e.id)?'#71d8aa':'#65716b',strokeWidth:Number((e.style as any)?.strokeWidth||2.2)}}:e)} nodeTypes={nodeTypes}
         defaultViewport={initial.viewport} minZoom={.08} maxZoom={4} colorMode={theme}
         connectionMode={ConnectionMode.Loose} defaultEdgeOptions={edgesStyle}
         deleteKeyCode={null} zoomOnDoubleClick={false} selectionOnDrag={mode==='select'} panOnDrag={mode==='pan'} selectionMode={SelectionMode.Partial}
@@ -403,13 +405,13 @@ function Workspace({jump,theme,initial,save,notes,open,actions}:Props){
       <p>选中主题后可添加分支。双击编辑文字。</p>
     </div>}
     {panel==='circuit'&&<div className="diagram-box">
-      <b>电路元件</b><div className="parts">{components.map(name=><button key={name} onClick={()=>{
+      <b>电路元件</b><div className={'circuit-status'+(powered.size?' is-on':'')+(circuit.openSwitches.size||circuit.reverseDiodes.size?' has-warning':'')}><span/><strong>{circuit.message}</strong><small>{powered.size?`${powered.size} 个元件参与导通`:`${graph.edges.filter(edge=>edge.type==='step').length} 条导线`}</small></div><div className="parts">{components.map(name=><button key={name} onClick={()=>{
         const dot=name==='接点'
         const n=card(dot?'':name,0,0,dot?26:120,dot?26:64)
         n.data.part=name
         add(n)
       }}><Circuit part={name}/>{name}</button>)}</div>
-      <p>拖动端点接线，右键元件设置名称、颜色、角度和互动状态。</p>
+      <p>拖动端点接线。绿色导线表示电路已导通。二极管和 LED 需要正向连接，开关需要闭合。</p>
     </div>}
     {picked?.data.part&&!['接地','接点'].includes(picked.data.part)&&<button className="rotate-part" onClick={()=>rotateNode(picked.id)}><RotateCw size={16}/>旋转 90°</button>}
     {wire&&<input className="edge-label" placeholder="输入连线说明" aria-label="连线说明" value={String(wire.label||'')} onChange={e=>{
@@ -466,8 +468,9 @@ function Workspace({jump,theme,initial,save,notes,open,actions}:Props){
         <div className="context-row"><Palette/><span>颜色</span>{[['#ffffff00','透明'],['#d7f1e5','薄荷'],['#dbe8ff','雾蓝'],['#ffe3c7','杏色'],['#f3d7e7','淡粉']].map(([c,label])=><button key={c} title={label} aria-label={label+'边框'} className="color-chip" style={{background:c}} onClick={()=>updateNode(n.id,{color:c})}/>)}</div>
         <div className="context-row"><span>文字</span>{[['var(--fg)','默认'],['#82ddbb','薄荷'],['#f5c76b','金色'],['#ff9a9a','珊瑚']].map(([c,label])=><button key={c} title={label} aria-label={label+'文字'} className="color-chip" style={{background:c}} onClick={()=>updateNode(n.id,{fontColor:c})}/>)}</div>
         <button onClick={()=>updateNode(n.id,{bold:!n.data.bold})}><Bold/>加粗</button>
-        {(n.data.part==='LED'||n.data.part==='二极管')&&<div className="context-status"><Power size={15}/>{powered.has(n.id)?'电路已导通':'电路未导通'}</div>}
-        {n.data.part==='开关'&&<button onClick={()=>updateNode(n.id,{active:!n.data.active})}><Power/>{n.data.active?'切换为断开':'切换为闭合'}</button>}
+        {(n.data.part==='LED'||n.data.part==='二极管')&&<div className="context-status"><Power size={15}/>{powered.has(n.id)?'电路已导通':circuit.reverseDiodes.has(n.id)?'方向反接':circuit.message}</div>}
+        {(n.data.part==='LED'||n.data.part==='二极管')&&<button onClick={()=>{rotateNode(n.id,180);closeMenu()}}><RotateCw/>反转方向</button>}
+        {n.data.part==='开关'&&<><div className="context-status"><Power size={15}/>{n.data.active?'开关已闭合':'开关已断开'}</div><button onClick={()=>updateNode(n.id,{active:!n.data.active})}><Power/>{n.data.active?'切换为断开':'切换为闭合'}</button></>}
         <button onClick={()=>{const copy={...n,id:crypto.randomUUID(),position:{x:n.position.x+32,y:n.position.y+32},selected:true};commit({...live.current,nodes:[...live.current.nodes.map(item=>({...item,selected:false})),copy]});closeMenu()}}><Copy/>复制</button>
         <button className="danger" onClick={()=>{commit({...live.current,nodes:live.current.nodes.filter(item=>item.id!==n.id),edges:live.current.edges.filter(edge=>edge.source!==n.id&&edge.target!==n.id)});closeMenu()}}><Trash2/>删除</button>
       </>})()}

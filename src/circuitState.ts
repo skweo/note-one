@@ -4,6 +4,15 @@ const powerParts = new Set(['电压源','电池'])
 const twoTerminalParts = new Set(['电阻','电容','电感','二极管','LED','开关','保险丝','继电器','晶体管','运算放大器','灯泡','电压源','电池'])
 type Side='left'|'right'|'top'|'bottom'
 
+export type CircuitAnalysis={
+  powered:Set<string>
+  conductingEdges:Set<string>
+  openSwitches:Set<string>
+  reverseDiodes:Set<string>
+  unconnected:Set<string>
+  message:string
+}
+
 function rotationOf(node:Card){
   return ((node.data.rotation||0)+(node.data.vertical?90:0)+3600)%360
 }
@@ -44,26 +53,38 @@ function edgeSide(value:unknown,fallback:Side):Side{
   return value==='left'||value==='right'||value==='top'||value==='bottom'?value:fallback
 }
 
-/** Find components in a closed powered loop with switch and diode polarity. */
-export function poweredCircuitNodes(graph:Graph):Set<string>{
+export function analyseCircuit(graph:Graph):CircuitAnalysis{
   const conductors=graph.nodes.filter(node=>!!node.data.part)
   const blocked=new Set(conductors.filter(node=>node.data.part==='开关'&&!node.data.active).map(node=>node.id))
   const byId=new Map(conductors.map(node=>[node.id,node] as const))
+  const allAdjacency=new Map<string,Set<string>>()
+  for(const node of conductors)allAdjacency.set(node.id,new Set())
+  for(const edge of graph.edges){
+    if(!byId.has(edge.source)||!byId.has(edge.target)||edge.source===edge.target)continue
+    allAdjacency.get(edge.source)!.add(edge.target)
+    allAdjacency.get(edge.target)!.add(edge.source)
+  }
+  const openSwitches=new Set(conductors.filter(node=>blocked.has(node.id)&&(allAdjacency.get(node.id)?.size||0)>0).map(node=>node.id))
+  const unconnected=new Set(conductors.filter(node=>(allAdjacency.get(node.id)?.size||0)===0).map(node=>node.id))
   const adjacency=new Map<string,Set<string>>()
   for(const node of conductors)adjacency.set(node.id,new Set())
-  const wires:{a:string,b:string,aSide:Side,bSide:Side}[]=[]
+  const wires:{id:string,a:string,b:string,aSide:Side,bSide:Side}[]=[]
   for(const edge of graph.edges){
     const a=byId.get(edge.source),b=byId.get(edge.target)
-    if(!a||!b||blocked.has(a.id)||blocked.has(b.id))continue
+    if(!a||!b||blocked.has(a.id)||blocked.has(b.id)||a.id===b.id)continue
     const aSide=edgeSide(edge.sourceHandle,inferredSide(a,b))
     const bSide=edgeSide(edge.targetHandle,inferredSide(b,a))
-    wires.push({a:a.id,b:b.id,aSide,bSide})
+    wires.push({id:edge.id,a:a.id,b:b.id,aSide,bSide})
     adjacency.get(a.id)!.add(b.id)
     adjacency.get(b.id)!.add(a.id)
   }
 
-  const active=new Set<string>()
+  const powered=new Set<string>()
+  const conductingEdges=new Set<string>()
+  const reverseDiodes=new Set<string>()
   const seen=new Set<string>()
+  let hasSource=false
+  let hasCycle=false
   for(const start of conductors){
     if(seen.has(start.id)||blocked.has(start.id))continue
     const component:Card[]=[]
@@ -79,14 +100,17 @@ export function poweredCircuitNodes(graph:Graph):Set<string>{
     }
     const source=component.find(node=>powerParts.has(node.data.part||''))
     if(!source)continue
+    hasSource=true
     const componentIds=new Set(component.map(node=>node.id))
+    const internalWires=wires.filter(wire=>componentIds.has(wire.a)&&componentIds.has(wire.b))
+    if(internalWires.length<component.length)continue
+    hasCycle=true
     const graphLinks=new Map<string,Set<string>>()
     const connect=(from:string,to:string)=>{
       if(!graphLinks.has(from))graphLinks.set(from,new Set())
       graphLinks.get(from)!.add(to)
     }
-    for(const wire of wires){
-      if(!componentIds.has(wire.a)||!componentIds.has(wire.b))continue
+    for(const wire of internalWires){
       const a=key(wire.a,wire.aSide),b=key(wire.b,wire.bSide)
       connect(a,b);connect(b,a)
     }
@@ -111,8 +135,25 @@ export function poweredCircuitNodes(graph:Graph):Set<string>{
         if(!reached.has(to)){reached.add(to);search.push(to)}
       }
     }
-    if(!reached.has(sourceMinus))continue
-    for(const node of component)active.add(node.id)
+    if(!reached.has(sourceMinus)){
+      for(const node of component)if(node.data.part==='二极管'||node.data.part==='LED')reverseDiodes.add(node.id)
+      continue
+    }
+    for(const node of component)powered.add(node.id)
+    for(const wire of internalWires)conductingEdges.add(wire.id)
   }
-  return active
+
+  let message='未检测到电路元件'
+  if(powered.size)message='电路已导通'
+  else if(!hasSource)message='请添加电压源或电池'
+  else if(openSwitches.size)message='请闭合开关'
+  else if(reverseDiodes.size&&hasCycle)message='检测到反向二极管'
+  else if(unconnected.size)message='有元件尚未连接'
+  else if(!hasCycle)message='回路尚未闭合'
+  else message='电路未导通'
+  return {powered,conductingEdges,openSwitches,reverseDiodes,unconnected,message}
+}
+
+export function poweredCircuitNodes(graph:Graph):Set<string>{
+  return analyseCircuit(graph).powered
 }
